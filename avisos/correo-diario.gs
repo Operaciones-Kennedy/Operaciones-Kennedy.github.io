@@ -1,10 +1,15 @@
 /**
- * Ruteka · correo diario de avisos (Google Apps Script).
+ * Ruteka · avisos por correo (Google Apps Script).
  *
- * Se instala en la cuenta de Gmail que envía los avisos (por ejemplo avisosruteka@gmail.com)
- * y cada día hábil, a la hora que elijas, manda un resumen con lo que hay que gestionar:
- * recordatorios de «Mi agenda», solicitudes por responder, despachos del día y pagos
- * pendientes al transportista.
+ * Se instala en la cuenta de Gmail que envía los avisos (por ejemplo avisosruteka@gmail.com) y hace dos cosas:
+ *  1. Correo diario: cada día hábil, a la hora que elijas, un resumen con lo que hay que gestionar
+ *     (recordatorios de «Mi agenda», solicitudes por responder, despachos del día y pagos pendientes).
+ *  2. Avisos al momento: cada 10 minutos revisa Ruteka y avisa una sola vez cada novedad
+ *     (entregado, no entregado, nueva fecha propuesta, solicitud programada o reprogramada…).
+ *     Los que van a la agencia te llegan en copia.
+ *
+ * MODO PRUEBA (propiedad MODO_PRUEBA = SI, el valor inicial): ningún correo sale a las agencias;
+ * todos te llegan solo a ti con el asunto «[Prueba · iría a …]». Cámbiala a NO cuando estés conforme.
  *
  * Los datos privados NO van en este archivo (el repositorio es público). Se guardan en
  * Configuración del proyecto → Propiedades del script:
@@ -22,7 +27,21 @@ const HORA_AVISO = 8;            // hora del correo (0–23), en hora de Chile
 const DIAS_PAGOS = 180;          // cuántos días hacia atrás se revisan los pagos pendientes
 const BASE = 'https://firestore.googleapis.com/v1/projects/' + PROYECTO + '/databases/(default)/documents/';
 
-/** Ejecútala una vez para programar el correo diario. */
+/** Ejecútala una vez: programa el correo diario y los avisos al momento (cada 10 minutos). */
+function instalarTodo() {
+  instalarAvisoDiario();
+  const props = PropertiesService.getScriptProperties();
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'revisarNovedades')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('revisarNovedades').timeBased().everyMinutes(10).create();
+  // Solo se avisa lo que pase desde ahora (no se reenvía lo antiguo).
+  if (!props.getProperty('INICIO')) props.setProperty('INICIO', new Date().toISOString());
+  if (!props.getProperty('MODO_PRUEBA')) props.setProperty('MODO_PRUEBA', 'SI');
+  Logger.log('Listo: correo diario a las ' + HORA_AVISO + ':00 y avisos cada 10 minutos. Modo prueba: ' + props.getProperty('MODO_PRUEBA'));
+}
+
+/** Programa solo el correo diario. */
 function instalarAvisoDiario() {
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'enviarAvisosDelDia')
@@ -167,3 +186,120 @@ function sumarDias(f, n) {
 function fechaCorta(f) { return f ? f.split('-').reverse().slice(0, 2).join('/') : '—'; }
 function dinero(n) { return '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 function esc(t) { return String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/* ====================== Avisos al momento ====================== */
+const DIAS_NOVEDADES = 3; // se revisan las novedades de los últimos días
+
+/** Manda ahora un ejemplo de cada aviso, solo a ti, para ver cómo se ven. */
+function probarAvisos() {
+  const para = PropertiesService.getScriptProperties().getProperty('PARA');
+  if (!para) throw new Error('Falta la propiedad PARA.');
+  const ej = { cliente: 'Teatro Municipal', direccion: 'Agustinas 794', comuna: 'Santiago', productos: '2 cajas' };
+  const ejemplos = [
+    aviso('entregado', { row: Object.assign({}, ej, { entrega: { horaEntrega: '11:40', recibidoPor: 'Carolina', fotoUrl: URL_RUTEKA } }), fecha: hoyChile(), sol: { solicitante: { nombre: 'Colomba', empresa: 'Burson' } } }),
+    aviso('no-entregado', { row: Object.assign({}, ej, { entrega: { motivo: 'Local cerrado' } }), fecha: hoyChile(), sol: { solicitante: { nombre: 'Colomba', empresa: 'Burson' } } }),
+    aviso('propuesta', { sol: { solicitante: { nombre: 'Colomba', empresa: 'Burson' }, fecha: sumarDias(hoyChile(), 1), despachos: [ej] }, paso: { fecha: sumarDias(hoyChile(), 2), comentario: 'Ese día el camión va lleno' } }),
+    aviso('programada', { sol: { solicitante: { nombre: 'Colomba', empresa: 'Burson' }, despachos: [ej] }, paso: { fecha: sumarDias(hoyChile(), 2) } })
+  ];
+  ejemplos.forEach(a => MailApp.sendEmail({ to: para, subject: '[Ejemplo] ' + a.asunto, htmlBody: a.html, name: 'Avisos Ruteka' }));
+  Logger.log('Se enviaron ' + ejemplos.length + ' ejemplos a ' + para + '.');
+}
+
+function revisarNovedades() {
+  const props = PropertiesService.getScriptProperties();
+  const yo = String(props.getProperty('PARA') || '').trim();
+  if (!yo) throw new Error('Falta la propiedad PARA.');
+  const prueba = String(props.getProperty('MODO_PRUEBA') || 'SI').toUpperCase() !== 'NO';
+  const inicio = props.getProperty('INICIO') || new Date().toISOString();
+  const desde = new Date(Math.max(Date.parse(inicio), Date.now() - DIAS_NOVEDADES * 86400000)).toISOString();
+  const enviados = JSON.parse(props.getProperty('ENVIADOS') || '{}');
+  const token = iniciarSesion(props.getProperty('RUTEKA_EMAIL'), props.getProperty('RUTEKA_CLAVE'));
+  const hoy = hoyChile();
+  const ahora = new Date();
+  const meses = [hoy.slice(0, 7), Utilities.formatDate(new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1), ZONA, 'yyyy-MM')];
+  const sols = [].concat(...meses.map(m => ((jsonDe(leer('hojasDeRuta/sol_' + m, token)) || {}).solicitudes || [])));
+  const solPorId = {}; sols.forEach(x => { solPorId[x.id] = x; });
+  const novedades = [];
+
+  // Solicitudes: cada paso del historial.
+  const PARA_AGENCIA = { propuesta: 1, programada: 1, reprogramada: 1, rechazada: 1 };
+  const PARA_MI = { solicitada: 1, contrapropuesta: 1, aceptada: 1, cancelada: 1 };
+  sols.forEach(sol => (sol.historial || []).forEach(paso => {
+    if (!paso.at || paso.at < desde || !(PARA_AGENCIA[paso.accion] || PARA_MI[paso.accion])) return;
+    novedades.push({ clave: 's|' + sol.id + '|' + paso.accion + '|' + paso.at, tipo: paso.accion, sol, paso, aAgencia: !!PARA_AGENCIA[paso.accion] });
+  }));
+
+  // Despachos de hoy y de ayer: entregado / no entregado.
+  [sumarDias(hoy, -1), hoy].forEach(fecha => {
+    const st = jsonDe(leer('hojasDeRuta/' + fecha, token));
+    ((st && st.rows) || []).forEach(r => {
+      if (r.estado !== 'entregado' && r.estado !== 'no-entregado') return;
+      const ev = (r.eventos || []).filter(e => e.tipo === r.estado).map(e => e.at).pop() || (r.entrega && r.entrega.registradoAt) || '';
+      if (!ev || ev < desde) return;
+      const sol = r.solicitudId ? solPorId[r.solicitudId] : null;
+      if (r.estado === 'entregado' && !sol) return; // las entregas sin agencia no generan aviso
+      novedades.push({ clave: 'r|' + fecha + '|' + r.id + '|' + r.estado + '|' + ev, tipo: r.estado, row: r, fecha, sol, aAgencia: !!sol });
+    });
+  });
+
+  let n = 0;
+  novedades.forEach(nv => {
+    if (enviados[nv.clave]) return;
+    const a = aviso(nv.tipo, nv);
+    const agencia = nv.sol && /^[^@\s]+@[^@\s]+$/.test(String(nv.sol.por || '').trim()) ? String(nv.sol.por).trim().toLowerCase() : '';
+    const vaAAgencia = nv.aAgencia && agencia && agencia !== yo.toLowerCase();
+    if (vaAAgencia && prueba) {
+      MailApp.sendEmail({ to: yo, subject: '[Prueba · iría a ' + agencia + '] ' + a.asunto, htmlBody: a.html, name: 'Avisos Ruteka' });
+    } else if (vaAAgencia) {
+      MailApp.sendEmail({ to: agencia, cc: yo, subject: a.asunto, htmlBody: a.html, name: 'Avisos Ruteka' });
+    } else {
+      MailApp.sendEmail({ to: yo, subject: a.asunto, htmlBody: a.html, name: 'Avisos Ruteka' });
+    }
+    enviados[nv.clave] = new Date().toISOString();
+    n++;
+  });
+  // Se olvidan los avisos de hace más de 10 días (la lista no crece sin fin).
+  const limite = new Date(Date.now() - 10 * 86400000).toISOString();
+  Object.keys(enviados).forEach(k => { if (enviados[k] < limite) delete enviados[k]; });
+  props.setProperty('ENVIADOS', JSON.stringify(enviados));
+  if (n) Logger.log('Avisos enviados: ' + n + (prueba ? ' (modo prueba)' : ''));
+}
+
+/** Arma el asunto y el cuerpo de cada aviso. */
+function aviso(tipo, d) {
+  const sol = d.sol || {};
+  const quien = (sol.solicitante && (sol.solicitante.empresa || sol.solicitante.nombre)) || 'la agencia';
+  const hola = '<p>Hola' + (sol.solicitante && sol.solicitante.nombre ? ' ' + esc(sol.solicitante.nombre) : '') + ',</p>';
+  const lista = (sol.despachos || []).map(x => '<li>' + esc([x.cliente, x.direccion, x.comuna].filter(Boolean).join(' · ')) + '</li>').join('');
+  const r = d.row || {};
+  const e = r.entrega || {};
+  const donde = esc([r.direccion, r.comuna].filter(Boolean).join(', '));
+  const p = d.paso || {};
+  const c = {
+    'entregado': ['Entregado: ' + (r.cliente || 'tu despacho'),
+      hola + '<p>Tu despacho a <b>' + esc(r.cliente || '') + '</b> (' + donde + ') <b>fue entregado</b> el ' + fechaCorta(d.fecha) + (e.horaEntrega ? ' a las ' + esc(e.horaEntrega) : '') + '.</p>' +
+      (e.recibidoPor ? '<p>Recibió: ' + esc(e.recibidoPor) + '</p>' : '') + (/^https?:/.test(e.fotoUrl || '') ? '<p><a href="' + esc(e.fotoUrl) + '">Ver la foto de la entrega</a></p>' : '')],
+    'no-entregado': ['No entregado: ' + (r.cliente || 'despacho'),
+      (d.sol ? hola : '<p>Aviso de Ruteka:</p>') + '<p>El despacho a <b>' + esc(r.cliente || '') + '</b> (' + donde + ') <b>no se pudo entregar</b> el ' + fechaCorta(d.fecha) + (e.motivo ? '.<br>Motivo: <b>' + esc(e.motivo) + '</b>' : '') + '.</p><p>Lo vamos a reprogramar y te avisamos la nueva fecha.</p>'],
+    'propuesta': ['Te proponemos otra fecha para tu despacho',
+      hola + '<p>Para tu solicitud' + (sol.fecha ? ' del ' + fechaCorta(sol.fecha) : '') + ' te proponemos el <b>' + fechaCorta(p.fecha) + '</b>.' + (p.comentario ? '<br>Comentario: ' + esc(p.comentario) : '') + '</p><ul>' + lista + '</ul><p>Entra a Ruteka para aceptarla o proponer otra.</p>'],
+    'programada': ['Tu despacho quedó programado para el ' + fechaCorta(p.fecha || sol.rutaFecha),
+      hola + '<p>Tu solicitud quedó <b>programada para el ' + fechaCorta(p.fecha || sol.rutaFecha) + '</b>.</p><ul>' + lista + '</ul>'],
+    'reprogramada': ['Cambió la fecha de tu despacho: ' + fechaCorta(p.fecha),
+      hola + '<p>Tu despacho pasó del <b>' + fechaCorta(p.desde) + '</b> al <b>' + fechaCorta(p.fecha) + '</b>.</p><ul>' + lista + '</ul>'],
+    'rechazada': ['Tu solicitud no se pudo programar',
+      hola + '<p>Tu solicitud' + (sol.fecha ? ' del ' + fechaCorta(sol.fecha) : '') + ' no se pudo programar.' + (p.comentario ? '<br>Motivo: ' + esc(p.comentario) : '') + '</p><ul>' + lista + '</ul>'],
+    'solicitada': ['Nueva solicitud de ' + quien, '<p><b>' + esc(quien) + '</b> pidió ' + (sol.despachos || []).length + ' despacho(s) para el <b>' + fechaCorta(sol.fecha) + '</b>.</p><ul>' + lista + '</ul>'],
+    'contrapropuesta': [quien + ' propuso otra fecha', '<p><b>' + esc(quien) + '</b> propuso el <b>' + fechaCorta(p.fecha) + '</b>.' + (p.comentario ? '<br>Comentario: ' + esc(p.comentario) : '') + '</p><ul>' + lista + '</ul>'],
+    'aceptada': [quien + ' aceptó la fecha', '<p><b>' + esc(quien) + '</b> aceptó el <b>' + fechaCorta(p.fecha) + '</b>. Ya quedó en la ruta.</p><ul>' + lista + '</ul>'],
+    'cancelada': [quien + ' canceló una solicitud', '<p><b>' + esc(quien) + '</b> canceló su solicitud.' + (p.comentario ? '<br>Motivo: ' + esc(p.comentario) : '') + '</p><ul>' + lista + '</ul>']
+  }[tipo];
+  return {
+    asunto: 'Ruteka · ' + c[0],
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;color:#12302E;max-width:600px">' +
+      '<div style="background:#12302E;color:#F4F7F6;padding:14px 18px;border-radius:10px 10px 0 0;font-size:18px;font-weight:bold">' + esc(c[0]) + '</div>' +
+      '<div style="padding:8px 18px 18px;border:1px solid #D5E2E0;border-top:none;border-radius:0 0 10px 10px;font-size:14px;line-height:1.5">' + c[1] +
+      '<p style="margin-top:18px"><a href="' + URL_RUTEKA + '" style="background:#0B7A6B;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:9px 14px;border-radius:8px;display:inline-block">Abrir Ruteka</a></p></div></div>'
+  };
+}
+function hoyChile() { return Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd'); }
