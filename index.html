@@ -28,7 +28,7 @@
    ============================================================ */
 const MARCA = { nombre: "Ruteka", lema: "Todas tus rutas, en un solo lugar." };
 // Versión publicada (se ve en "Más" y en "Mi cuenta"): sirve para saber si un teléfono ya tiene lo último.
-const VERSION_APP = "2026-11-29 · 1";
+const VERSION_APP = "2026-11-29 · 2";
 
 /* ============================================================
    ADMINISTRADORES: solo estos correos ven todo el menú. Cualquier otro
@@ -731,7 +731,12 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     .map-overlay{ z-index:5; }
   }
   body.modo-transportista [data-solo-admin]{ display:none !important; }
-  body.sin-dinero [data-dinero]{ display:none !important; }
+  body.modo-transportista [data-permiso-vista]:not(.permitido){ display:none !important; }
+  body:not(.modo-transportista) .solo-con-permiso{ display:none !important; }
+  body.sin-dinero [data-dinero], body.sin-dinero .col-dinero{ display:none !important; }
+  /* Quien no ve la liquidación del día pero sí la del período conserva el grupo «Pagos» del menú. */
+  body.sin-dinero.con-liqperiodo .side-grupo[data-dinero]{ display:flex !important; }
+  body.sin-historial.con-reportes .side-grupo[data-historial]{ display:flex !important; }
   body.sin-historial [data-historial]{ display:none !important; }
   body.modo-agencia [data-no-agencia]{ display:none !important; }
   body:not(.modo-agencia) [data-solo-agencia]{ display:none !important; }
@@ -1692,16 +1697,16 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       </div>
       <div class="side-grupo" data-historial>
         <div class="side-titulo">Reportes</div>
-        <button class="side-item" type="button" data-view="reportes" id="navReportes" data-solo-admin title="KPIs del día"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>KPIs del día</span></button>
-        <button class="side-item" type="button" data-view="historial" data-solo-admin title="Historial y reportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18"/><path d="M6.5 17V11"/><path d="M12 17V6"/><path d="M17.5 17v-4"/></svg><span>Historial y reportes</span></button>
+        <button class="side-item" type="button" data-view="reportes" id="navReportes" data-permiso-vista="conKpis" title="KPIs del día"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>KPIs del día</span></button>
+        <button class="side-item" type="button" data-view="historial" data-permiso-vista="conHistReportes" title="Historial y reportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18"/><path d="M6.5 17V11"/><path d="M12 17V6"/><path d="M17.5 17v-4"/></svg><span>Historial y reportes</span></button>
         <button class="side-item" type="button" data-view="entregashist" data-historial title="Historial de entregas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/><path d="M3.5 12H2"/></svg><span>Historial de entregas</span></button>
-        <button class="side-item" type="button" data-view="reporte" data-solo-admin title="Reporte de gestión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 16v-3"/><path d="M12 16v-6"/><path d="M15 16v-4"/></svg><span>Reporte de gestión</span></button>
+        <button class="side-item" type="button" data-view="reporte" data-permiso-vista="conReporte" data-no-agencia title="Reporte de gestión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 16v-3"/><path d="M12 16v-6"/><path d="M15 16v-4"/></svg><span>Reporte de gestión</span></button>
         <button class="side-item" type="button" data-view="reporte" data-solo-agencia title="Mis despachos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 16v-3"/><path d="M12 16v-6"/><path d="M15 16v-4"/></svg><span>Mis despachos</span></button>
       </div>
       <div class="side-grupo" data-dinero>
         <div class="side-titulo">Pagos</div>
-        <button class="side-item" type="button" data-view="liquidaciones" id="navFlota" title="Liquidación del día"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18"/><path d="M15.5 15h2.5"/></svg><span>Liquidación del día</span></button>
-        <button class="side-item" type="button" data-view="liqperiodo" data-solo-admin title="Liquidación del período"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Liquidación del período</span></button>
+        <button class="side-item" type="button" data-view="liquidaciones" id="navFlota" data-dinero title="Liquidación del día"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18"/><path d="M15.5 15h2.5"/></svg><span>Liquidación del día</span></button>
+        <button class="side-item" type="button" data-view="liqperiodo" data-permiso-vista="conLiqPeriodo" data-no-agencia title="Liquidación del período"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Liquidación del período</span></button>
         <button class="side-item" type="button" data-view="saldopo" data-solo-admin title="Saldo PO"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14 3.5V8h5"/><path d="M10 12.5h6"/><path d="M10 16.5h4"/></svg><span>Saldo PO</span></button>
       </div>
       <div class="side-grupo" data-solo-admin>
@@ -1744,11 +1749,12 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       <button class="movil-sheet-item" type="button" data-ir="solicitudes" data-solicitudes data-no-agencia><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4"/><path d="M12.5 11v6"/><path d="M9.5 14h6"/></svg><span>Solicitudes</span></button>
       <button class="movil-sheet-item" type="button" data-ir="agenda" data-solo-admin><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2 2 4-4"/></svg><span>Mi agenda</span></button>
       <button class="movil-sheet-item" type="button" data-ir="seguimiento" data-seguimiento data-no-agencia><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span>Seguimiento</span></button>
-      <button class="movil-sheet-item" type="button" data-ir="reportes" data-solo-admin><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>KPIs del día</span></button>
+      <button class="movil-sheet-item" type="button" data-ir="reportes" data-permiso-vista="conKpis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span>KPIs del día</span></button>
+      <button class="movil-sheet-item solo-con-permiso" type="button" data-ir="historial" data-permiso-vista="conHistReportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Historial y reportes</span></button>
       <button class="movil-sheet-item" type="button" data-ir="entregashist" data-historial><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/><path d="M3.5 12H2"/></svg><span>Historial de entregas</span></button>
-      <button class="movil-sheet-item" type="button" data-ir="reporte" data-solo-admin><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 16v-3"/><path d="M12 16v-6"/><path d="M15 16v-4"/></svg><span>Reporte de gestión</span></button>
+      <button class="movil-sheet-item" type="button" data-ir="reporte" data-permiso-vista="conReporte" data-no-agencia><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 16v-3"/><path d="M12 16v-6"/><path d="M15 16v-4"/></svg><span>Reporte de gestión</span></button>
       <button class="movil-sheet-item" type="button" data-ir="reporte" data-solo-agencia><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M9 16v-3"/><path d="M12 16v-6"/><path d="M15 16v-4"/></svg><span>Mis despachos</span></button>
-      <button class="movil-sheet-item" type="button" data-ir="liqperiodo" data-solo-admin><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Liquidación del período</span></button>
+      <button class="movil-sheet-item" type="button" data-ir="liqperiodo" data-permiso-vista="conLiqPeriodo" data-no-agencia><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></svg><span>Liquidación del período</span></button>
       <button class="movil-sheet-item" type="button" data-ir="saldopo" data-solo-admin><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14 3.5V8h5"/><path d="M10 12.5h6"/><path d="M10 16.5h4"/></svg><span>Saldo PO</span></button>
       <button class="movil-sheet-item" type="button" data-ir="config" data-solo-admin><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6"/><path d="M18 14.3c1.8.7 3 2.5 3 5.2"/></svg><span>Usuarios</span></button>
       <button class="movil-sheet-item" type="button" id="movilInstalar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 8v6"/><path d="M9.5 11.5L12 14l2.5-2.5"/></svg><span>Instalar Ruteka en este teléfono</span></button>
@@ -2069,11 +2075,11 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
         <span class="stat-label">Total de despachos</span>
         <span class="stat-value" id="statTotalDespachos">0</span>
       </div>
-      <div class="card stat-tile">
+      <div class="card stat-tile" data-dinero>
         <span class="stat-label">Total tarifa</span>
         <span class="stat-value" id="statTotalTarifa">$0</span>
       </div>
-      <div class="card stat-tile">
+      <div class="card stat-tile" data-dinero>
         <span class="stat-label">Tarifa promedio</span>
         <span class="stat-value" id="statTarifaProm">$0</span>
       </div>
@@ -2093,7 +2099,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       <div class="chart-holder" id="chartComuna"></div>
     </section>
 
-    <section class="card chart-card">
+    <section data-dinero class="card chart-card">
       <h2>Gasto por departamento</h2>
       <div class="chart-holder" id="chartDepto"></div>
     </section>
@@ -2144,8 +2150,8 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     <section class="stat-grid">
       <div class="card stat-tile"><span class="stat-label">Despachos</span><span class="stat-value" id="hDespachos">0</span><span class="stat-note" id="hRutas"></span></div>
       <div class="card stat-tile"><span class="stat-label">Cumplimiento</span><span class="stat-value" id="hCumplimiento">0%</span><span class="stat-note" id="hNoEntregados"></span></div>
-      <div class="card stat-tile"><span class="stat-label">Gasto en fletes</span><span class="stat-value" id="hTarifa">$0</span><span class="stat-note" id="hPromedio"></span></div>
-      <div class="card stat-tile"><span class="stat-label">Pendiente de pago</span><span class="stat-value" id="hPendiente">$0</span><span class="stat-note" id="hPagado"></span></div>
+      <div class="card stat-tile" data-dinero><span class="stat-label">Gasto en fletes</span><span class="stat-value" id="hTarifa">$0</span><span class="stat-note" id="hPromedio"></span></div>
+      <div class="card stat-tile" data-dinero><span class="stat-label">Pendiente de pago</span><span class="stat-value" id="hPendiente">$0</span><span class="stat-note" id="hPagado"></span></div>
     </section>
 
     <div class="hist-charts">
@@ -2153,7 +2159,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
         <h2 id="hTituloTiempo">Despachos por mes</h2>
         <div class="chart-holder" id="hChartTiempo"></div>
       </section>
-      <section class="card chart-card">
+      <section data-dinero class="card chart-card">
         <h2>Gasto por comuna</h2>
         <div class="chart-holder" id="hChartComuna"></div>
       </section>
@@ -2161,7 +2167,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
         <h2>Despachos por transportista</h2>
         <div class="chart-holder" id="hChartTransportista"></div>
       </section>
-      <section class="card chart-card">
+      <section data-dinero class="card chart-card">
         <h2>Gasto por departamento</h2>
         <div class="chart-holder" id="hChartDepto"></div>
       </section>
@@ -2173,7 +2179,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       <input type="search" id="hBuscar" class="hist-buscar" placeholder="Ej: Las Amikas, Vitacura, Ricardo Lyon…" autocomplete="off">
       <div class="table-wrap">
         <table class="hist-table">
-          <thead><tr><th>Fecha</th><th>Cliente</th><th>Dirección</th><th>Estado</th><th>Prueba</th><th>Tarifa</th><th>Pagado</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Cliente</th><th>Dirección</th><th>Estado</th><th>Prueba</th><th class="col-dinero">Tarifa</th><th class="col-dinero">Pagado</th></tr></thead>
           <tbody id="hResultados"></tbody>
         </table>
       </div>
@@ -2225,7 +2231,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   <div id="viewConfig" hidden>
     <div class="content-header">
       <h1>Usuarios</h1>
-      <p>Los correos anotados aquí entran en vista transportista y ven Entregas, sin montos. Marca «Ve la liquidación» a quien también revisa los pagos del día y da el visto bueno, «Ve el historial» a quien puede revisar las entregas pasadas, «Ve el seguimiento» a quien sigue las rutas en vivo y «Ve las solicitudes» a quien puede pedir rutas (como la agencia).</p>
+      <p>Los correos anotados aquí entran en vista transportista y ven Entregas, sin montos. Marca «Ve la liquidación» a quien también revisa los pagos del día y da el visto bueno, «Ve el historial» a quien puede revisar las entregas pasadas, «Ve el seguimiento» a quien sigue las rutas en vivo y «Ve las solicitudes» a quien puede pedir rutas (como la agencia). También puedes darle los KPIs del día, Historial y reportes, el Reporte de gestión y la Liquidación del período; los montos solo los ve quien tiene «Ve la liquidación» (o la Liquidación del período).</p>
     </div>
     <section class="card config-card">
       <form class="config-agregar" id="configForm">
@@ -2239,7 +2245,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       <p class="config-msg" id="configMsg" role="status"></p>
     </section>
     <h2 class="config-titulo2">Agencia</h2>
-    <p class="chart-note">Los correos de la agencia entran en <b>vista agencia</b>: ven en vivo el Seguimiento de las rutas (estado de cada envío, horas, quién recibió, foto, firma y la ubicación del camión) y el Historial de entregas. No ven montos ni pueden editar.</p>
+    <p class="chart-note">Los correos de la agencia entran en <b>vista agencia</b>: ven en vivo el Seguimiento de las rutas (estado de cada envío, horas, quién recibió, foto, firma y la ubicación del camión) el Historial de entregas y «Mis despachos». Con las casillas de cada correo puedes sumarles los KPIs del día y Historial y reportes. No ven montos ni pueden editar.</p>
     <section class="card config-card">
       <form class="config-agregar" id="agenciaForm">
         <label for="agenciaEmail">Correo de la agencia</label>
@@ -3381,9 +3387,19 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     conLiquidacion: { texto: 'Ve la liquidación', config: [], global: [] },
     conHistorial: { texto: 'Ve el historial', config: [], global: [] },
     conSeguimiento: { texto: 'Ve el seguimiento', config: [], global: [] },
-    conSolicitudes: { texto: 'Ve las solicitudes', config: [], global: [] }
+    conSolicitudes: { texto: 'Ve las solicitudes', config: [], global: [] },
+    conKpis: { texto: 'Ve los KPIs del día', config: [], global: [] },
+    conHistReportes: { texto: 'Ve historial y reportes', config: [], global: [] },
+    conReporte: { texto: 'Ve el reporte de gestión', config: [], global: [] },
+    conLiqPeriodo: { texto: 'Ve la liquidación del período', config: [], global: [] }
   };
-  const QUE_PERMISO = { conLiquidacion: 'la liquidación del día', conHistorial: 'el Historial de entregas', conSeguimiento: 'el Seguimiento', conSolicitudes: 'las Solicitudes' };
+  const QUE_PERMISO = { conLiquidacion: 'la liquidación del día', conHistorial: 'el Historial de entregas', conSeguimiento: 'el Seguimiento', conSolicitudes: 'las Solicitudes',
+    conKpis: 'los KPIs del día', conHistReportes: 'Historial y reportes', conReporte: 'el Reporte de gestión', conLiqPeriodo: 'la Liquidación del período' };
+  // Paneles extra que se le pueden dar a una agencia (siempre sin montos).
+  const PERMISOS_AGENCIA = ['conKpis', 'conHistReportes'];
+  // Panel del menú que abre cada permiso extra.
+  const VISTA_PERMISO = { conKpis: 'reportes', conHistReportes: 'historial', conReporte: 'reporte', conLiqPeriodo: 'liqperiodo' };
+  const tienePermiso = campo => listaPermiso(campo).includes(currentEmail());
   function listaPermiso(campo){
     const pm = PERMISOS[campo];
     return [...new Set(pm.config.concat(pm.global).map(e => String(e).trim().toLowerCase()).filter(Boolean))];
@@ -3400,8 +3416,9 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   }
   let modoAgencia = false;
   function vistasPermitidas(){
-    if(modoAgencia) return ['seguimiento', 'solicitudes', 'entregashist', 'reporte'];
-    return ['chofer'].concat(verDinero ? ['liquidaciones'] : [], verHistorial ? ['entregashist'] : [], verSeguimiento ? ['seguimiento'] : [], verSolicitudes ? ['solicitudes'] : []);
+    if(modoAgencia) return ['seguimiento', 'solicitudes', 'entregashist', 'reporte'].concat(PERMISOS_AGENCIA.filter(tienePermiso).map(c => VISTA_PERMISO[c]));
+    return ['chofer'].concat(verDinero ? ['liquidaciones'] : [], verHistorial ? ['entregashist'] : [], verSeguimiento ? ['seguimiento'] : [], verSolicitudes ? ['solicitudes'] : [],
+      Object.keys(VISTA_PERMISO).filter(tienePermiso).map(c => VISTA_PERMISO[c]));
   }
   function vistaInicial(){ return modoAgencia ? 'seguimiento' : 'chofer'; }
 
@@ -3455,6 +3472,13 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     document.body.classList.toggle('sin-dinero', !verDinero);
     document.body.classList.toggle('sin-historial', !verHistorial);
     $('rolChip').hidden = !modoTransportista;
+    document.body.classList.toggle('con-liqperiodo', modoTransportista && !modoAgencia && tienePermiso('conLiqPeriodo'));
+    document.body.classList.toggle('con-reportes', modoTransportista && ['conKpis', 'conHistReportes', 'conReporte'].some(tienePermiso));
+    // Paneles extra: se muestran en el menú del transportista o la agencia que los tenga marcados.
+    document.querySelectorAll('[data-permiso-vista]').forEach(el => {
+      const campo = el.dataset.permisoVista;
+      el.classList.toggle('permitido', tienePermiso(campo) && (!modoAgencia || PERMISOS_AGENCIA.includes(campo)));
+    });
     if(modoTransportista && !vistasPermitidas().includes(currentView)) switchView(vistaInicial());
     if(antes !== modoTransportista && currentView === 'liquidaciones') renderLiquidaciones();
     if(dineroAntes !== verDinero && currentView === 'chofer') renderChofer();
@@ -3614,11 +3638,24 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       const sp = document.createElement('span'); sp.textContent = email;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'danger'; b.textContent = 'Quitar';
       b.setAttribute('aria-label', 'Quitar ' + email);
+      const permisos = document.createElement('div'); permisos.className = 'config-permisos';
+      PERMISOS_AGENCIA.forEach(campo => {
+        const lab = document.createElement('label'); lab.className = 'config-liq'; lab.dataset.permiso = campo;
+        const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = listaPermiso(campo).includes(email);
+        chk.setAttribute('aria-label', email + ' ' + PERMISOS[campo].texto.toLowerCase());
+        chk.addEventListener('change', async () => {
+          const ok = await marcarPermisoExtra(campo, email, chk.checked);
+          pintarAgencia(ok ? email + (chk.checked ? ' ahora ve ' : ' ya no ve ') + QUE_PERMISO[campo] + ' (sin montos). Pídele que cierre y vuelva a abrir Ruteka.' : 'Firebase no permitió guardar el cambio (revisa las reglas).', !ok);
+        });
+        lab.append(chk, document.createTextNode(PERMISOS[campo].texto));
+        permisos.appendChild(lab);
+      });
       b.addEventListener('click', async () => {
+        for(const campo of PERMISOS_AGENCIA) if(listaPermiso(campo).includes(email)) await marcarPermisoExtra(campo, email, false);
         const ok = await cambiarListaGeneral('agencias', AGENCIA, email, false);
         pintarAgencia(ok ? email + ' ya no tiene vista agencia.' : 'Firebase no permitió guardar el cambio (revisa las reglas).', !ok);
       });
-      li.append(sp, b);
+      li.append(sp, permisos, b);
       ul.appendChild(li);
     });
     if(msg !== undefined){ $('agenciaMsg').textContent = msg || ''; $('agenciaMsg').classList.toggle('err', !!error); }
@@ -4274,8 +4311,8 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
         const img = document.createElement('img'); img.src = r.entrega.fotoUrl; img.alt = 'Foto de entrega'; img.className = 'hist-foto'; img.loading = 'lazy';
         a.appendChild(img); td(a);
       } else td('—');
-      td(formatMoney(r.tarifa));
-      td(r.pagado ? 'Sí' : 'No');
+      td(formatMoney(r.tarifa)).className = 'col-dinero';
+      td(r.pagado ? 'Sí' : 'No').className = 'col-dinero';
       tb.appendChild(tr);
     });
     $('hResultadosNota').textContent = !lista.length
