@@ -105,7 +105,7 @@ function armarCorreo(d) {
   const linea = t => '<p style="margin:0 0 6px;padding:8px 10px;background:#F4F7F6;border-radius:8px;font-size:14px;line-height:1.4">' + t + '</p>';
   const bloque = (titulo, color, items, vacio) => '<p style="margin:16px 0 6px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:' + color + '">' + titulo + '</p>' +
     (items.length ? items.map(linea).join('') : '<p style="margin:0;font-size:14px;color:#6B8280">' + vacio + '</p>');
-  const tipos = { pedir: 'Pedir a Andina', coordinar: 'Coordinar con Andina', otro: 'Recordatorio' };
+  const tipos = { reprogramar: 'Reprogramar entrega', pedir: 'Pedir a Andina', coordinar: 'Coordinar con Andina', otro: 'Recordatorio' };
   const rec = d.recordatorios.map(x => '<b>' + esc(tipos[x.tipo] || 'Recordatorio') + '</b>' + (x.fecha < d.hoy ? ' <span style="color:#B3261E">(atrasado, ' + fechaCorta(x.fecha) + ')</span>' : '') + ' · ' + esc([x.frente, x.texto].filter(Boolean).join(' · ') || 'sin detalle') + (x.entrega ? ' · entrega ' + fechaCorta(x.entrega) : ''));
   const prox = d.proximos.map(x => fechaCorta(x.fecha) + ' · ' + esc(tipos[x.tipo] || 'Recordatorio') + ' · ' + esc(x.frente || ''));
   const sol = d.porResponder.map(s => '<b>' + esc((s.solicitante && (s.solicitante.empresa || s.solicitante.nombre)) || 'Solicitud') + '</b> pidió ' + (s.despachos || []).length + ' despacho(s) para el ' + fechaCorta(s.fecha) + (s.envio === 'andina' ? ' · directo Andina' : s.envio === 'retira' ? ' · retira directo' : ''));
