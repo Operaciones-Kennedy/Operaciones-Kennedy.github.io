@@ -56,6 +56,7 @@ await p.click('#agGuardar'); await p.waitForTimeout(900);
 const items = await agendaGuardada();
 const nuevo = items.find(x => x.frente === 'EK');
 check('guarda el recordatorio con su recorte en Storage', items.length === 3 && nuevo && nuevo.fecha === MANANA && nuevo.recorte && /^hojasDeRuta\/agenda\//.test(nuevo.recorte.path), JSON.stringify(nuevo));
+check('muestra el aviso flotante de guardado', (await p.textContent('#avisosFlot')).includes('Recordatorio guardado'));
 check('y abre su detalle con el recorte', await p.isVisible('#agDetalle') && !!(await p.$('#agDetalle img.ag-rec')) && (await p.textContent('#agDetalle')).includes('2 cajas para el lanzamiento'));
 await p.click('#agHoy .ag-hoy-item.pedir input'); await p.waitForTimeout(800);
 check('marcar en «Hoy tengo que…» lo deja hecho', (await agendaGuardada()).find(x => x.id === 'ag1').hecho === true && (await p.textContent('#agBadge')) === '0');
