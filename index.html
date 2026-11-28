@@ -28,7 +28,7 @@
    ============================================================ */
 const MARCA = { nombre: "Ruteka", lema: "Todas tus rutas, en un solo lugar." };
 // Versión publicada (se ve en "Más" y en "Mi cuenta"): sirve para saber si un teléfono ya tiene lo último.
-const VERSION_APP = "2026-11-28 · 2";
+const VERSION_APP = "2026-11-29 · 1";
 
 /* ============================================================
    ADMINISTRADORES: solo estos correos ven todo el menú. Cualquier otro
@@ -1570,6 +1570,91 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     .chofer-card-meta, .chofer-card-actions{ padding-left:0; }
     .toolbar button{ font-size:12px; padding:8px 12px; }
   }
+
+  /* ================= Estilo B3: banda profunda con brillo mandarina =================
+     Misma identidad (tinta, verde, mandarina, Bricolage + Figtree) con formas nuevas:
+     encabezado en banda de color, tarjetas que flotan, botones y estados más claros. */
+  :root{
+    --b3-banda: radial-gradient(circle at 92% 0%, rgba(255,138,61,.55) 0, rgba(255,138,61,0) 34%), linear-gradient(120deg, var(--marca-tinta) 0%, var(--marca-principal) 66%, var(--marca-principal-claro) 100%);
+    --b3-sombra: 0 10px 26px rgba(18,41,45,.07);
+    --b3-sombra-alta: 0 16px 34px rgba(8,89,78,.18);
+  }
+  /* Encabezado de cada vista = la banda */
+  .content-header{
+    position:relative; overflow:hidden; align-items:center;
+    background:var(--b3-banda); color:#fff;
+    border-radius:20px; padding:22px 26px; margin-bottom:20px;
+    box-shadow:0 14px 30px rgba(11,122,107,.22);
+  }
+  .content-header h1{ color:#fff; font-size:28px; font-weight:800; margin:0 0 4px; }
+  .content-header p{ color:#CDEFE9; font-size:14px; }
+  .content-header a{ color:#FFD2B3; }
+  .content-header label, .content-header small, .content-header span{ color:inherit; }
+  /* Las cifras clave quedan montadas sobre la banda */
+  .content-header:has(+ .stat-grid){ padding-bottom:66px; margin-bottom:0; }
+  .content-header + .stat-grid{ margin-top:-46px; padding:0 16px; position:relative; z-index:1; }
+  @media (max-width:820px){
+    .content-header{ padding:18px 18px; border-radius:18px; }
+    .content-header h1{ font-size:22px; }
+    .content-header:has(+ .stat-grid){ padding-bottom:56px; }
+    .content-header + .stat-grid{ margin-top:-40px; padding:0 10px; }
+  }
+  /* Tarjetas */
+  .card{ border-radius:16px; border:1px solid #E3EFED; box-shadow:var(--b3-sombra); }
+  .hoja-bar{ border-radius:16px; border-color:#E3EFED; box-shadow:var(--b3-sombra); }
+  /* KPI: tarjeta blanca con ícono de color */
+  .stat-grid .stat-tile, .stat-grid .stat-tile:nth-child(n){ background:#fff; color:var(--marca-tinta); border:none; border-radius:16px; box-shadow:var(--b3-sombra-alta); --kc:var(--marca-principal); }
+  .stat-grid .stat-tile:nth-child(4n+2){ --kc:#2458C9; }
+  .stat-grid .stat-tile:nth-child(4n+3){ --kc:#E0701F; }
+  .stat-grid .stat-tile:nth-child(4n+4){ --kc:var(--marca-tinta); }
+  .stat-grid .stat-label, .stat-grid .stat-tile:nth-child(n) .stat-label{ color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .stat-grid .stat-label::before{ content:""; width:12px; height:12px; border-radius:4px; background:var(--kc); flex:none; }
+  .stat-grid .stat-value, .stat-grid .stat-tile:nth-child(n) .stat-value{ color:var(--kc); }
+  .stat-grid .stat-note{ color:var(--muted); }
+  /* Botones */
+  button{ border-radius:12px; font-weight:700; }
+  button.primary{ background:var(--marca-acento); border-color:transparent; color:var(--marca-tinta); box-shadow:0 6px 14px rgba(255,138,61,.35); }
+  button.primary:hover{ background:#F47A28; }
+  button.primary:disabled{ box-shadow:none; opacity:.6; }
+  .content-header button:not(.primary){ background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.45); color:#fff; }
+  .content-header button:not(.primary):hover{ background:rgba(255,255,255,.24); }
+  .hoja-bar .hoja-modo button.activo{ background:var(--marca-tinta); }
+  /* Menú lateral */
+  .side-item.active{ background:#fff; color:var(--marca-tinta); box-shadow:none; }
+  .side-item.active svg{ color:var(--marca-principal); }
+  /* Tablas */
+  thead th:first-child{ border-top-left-radius:10px; }
+  thead th:last-child{ border-top-right-radius:10px; }
+  /* Estados: color + ícono (se leen sin depender del color) */
+  .estado-pill{ display:inline-flex; align-items:center; gap:6px; border-radius:8px; font-weight:800; box-shadow:inset 3px 0 0 currentColor; }
+  .estado-pill::before{ font-size:11px; line-height:1; }
+  .estado-pill.pendiente::before{ content:"•"; font-size:16px; }
+  .estado-pill.en-ruta::before{ content:"➜"; }
+  .estado-pill.entregado::before{ content:"✓"; }
+  .estado-pill.no-entregado::before{ content:"!"; font-weight:900; }
+  /* Pantallas vacías */
+  .chart-empty{ text-align:center; padding:28px 12px; color:var(--muted); }
+  .chart-empty::before{ content:"🗂️"; display:block; font-size:26px; margin-bottom:6px; }
+  /* Inicio de sesión y barra del teléfono con la misma banda */
+  .login-screen{ background:var(--b3-banda); }
+  .login-box{ border-radius:22px; box-shadow:0 24px 60px rgba(8,30,33,.45); }
+  @media (max-width:820px){ .movil-top{ background:var(--b3-banda); } }
+  /* Avisos flotantes */
+  .avisos-flot{ position:fixed; right:20px; bottom:96px; z-index:80; display:flex; flex-direction:column; gap:10px; align-items:flex-end; pointer-events:none; }
+  @media (max-width:820px){ .avisos-flot{ left:14px; right:14px; bottom:calc(160px + env(safe-area-inset-bottom, 0px)); align-items:stretch; } }
+  .aviso-flot{ pointer-events:auto; display:flex; gap:12px; align-items:center; min-width:240px; max-width:380px; padding:12px 16px; border-radius:14px;
+    background:var(--marca-tinta); color:#fff; font-size:14px; box-shadow:0 14px 30px rgba(18,41,45,.3); border-left:6px solid var(--marca-acento);
+    animation:avisoEntra .25s ease-out both; }
+  .aviso-flot .ic{ width:30px; height:30px; border-radius:10px; display:grid; place-items:center; font-weight:900; flex:none; background:var(--marca-acento); color:var(--marca-tinta); }
+  .aviso-flot.ok{ border-left-color:var(--marca-principal-claro); }
+  .aviso-flot.ok .ic{ background:var(--marca-principal-claro); color:#fff; }
+  .aviso-flot.error{ border-left-color:#E5484D; }
+  .aviso-flot.error .ic{ background:#E5484D; color:#fff; }
+  .aviso-flot.sale{ animation:avisoSale .25s ease-in both; }
+  @keyframes avisoEntra{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
+  @keyframes avisoSale{ to{ opacity:0; transform:translateY(8px); } }
+  @media (prefers-reduced-motion: reduce){ .aviso-flot, .aviso-flot.sale{ animation:none; } }
+  @media print{ .avisos-flot{ display:none !important; } }
 </style>
 </head>
 <body>
@@ -5131,6 +5216,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   }
   function marcarAgenda(id, hecho){
     cambiarAgenda(items => { const x = items.find(i => i.id === id); if(x){ x.hecho = hecho; x.hechoAt = hecho ? new Date().toISOString() : ''; x.hechoPor = hecho ? currentEmail() : ''; } })
+      .then(() => avisoFlotante(hecho ? 'Marcado como hecho' : 'Vuelve a pendiente', hecho ? 'ok' : 'info'))
       .catch(err => showDialog('No se pudo guardar: ' + err.message));
   }
   function agCrearSolicitud(it){
@@ -5189,6 +5275,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
         item.recorte = { url: r.url, path: r.path, tipo: agRecorte.type || 'image/png' };
       }
       await cambiarAgenda(items => { items.push(item); });
+      avisoFlotante('Recordatorio guardado para el ' + fechaDM(item.fecha));
       $('agFormCard').hidden = true;
       agMes = fecha.slice(0, 7); agSel = item.id;
       pintarAgenda();
@@ -6417,6 +6504,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
         registrarEvento(row, outcome);
         renderRows();
         commit();
+        avisoFlotante((outcome === 'entregado' ? 'Entregado · ' : 'No entregado · ') + (row.cliente || 'despacho'), outcome === 'entregado' ? 'ok' : 'error');
       }catch(err){
         console.error(err);
         msg.textContent = '';
@@ -7034,6 +7122,20 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   // Mensajes y preguntas dentro de la página. Se usan en lugar de alert()/confirm()
   // porque Chrome deja de mostrar esos avisos si una página muestra muchos seguidos
   // (y entonces confirm() responde "Cancelar" solo, sin que la persona lo vea).
+  // Aviso flotante breve (abajo a la derecha; en el teléfono, sobre el menú inferior).
+  function avisoFlotante(texto, tipo){
+    let zona = document.getElementById('avisosFlot');
+    if(!zona){ zona = document.createElement('div'); zona.id = 'avisosFlot'; zona.className = 'avisos-flot'; zona.setAttribute('role', 'status'); zona.setAttribute('aria-live', 'polite'); document.body.appendChild(zona); }
+    const a = document.createElement('div');
+    a.className = 'aviso-flot ' + (tipo || 'ok');
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = tipo === 'error' ? '!' : tipo === 'info' ? 'i' : '✓';
+    const t = document.createElement('span'); t.textContent = texto;
+    a.append(ic, t);
+    zona.appendChild(a);
+    while(zona.children.length > 3) zona.firstChild.remove();
+    setTimeout(() => { a.classList.add('sale'); setTimeout(() => a.remove(), 260); }, 3800);
+  }
+  window.__avisoFlotante = avisoFlotante;
   function showDialog(message, buttons){
     buttons = buttons || [{ label: 'Aceptar', primary: true }];
     return new Promise(resolve => {
@@ -7710,6 +7812,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       solFiltro = 'activas';
       pintarSolicitudes();
       msg.textContent = 'Solicitud enviada para el ' + fechaLarga(fecha) + ' (' + despachos.length + ' despacho(s)). Te avisamos aquí cuando la operación responda.';
+      avisoFlotante('Solicitud enviada para el ' + fechaLarga(fecha));
     }catch(err){
       console.error(err);
       error('No se pudo enviar la solicitud: ' + err.message);
