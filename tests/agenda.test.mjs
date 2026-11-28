@@ -51,6 +51,7 @@ await p.fill('#agFecha', MANANA);
 await p.fill('#agFrente', 'EK');
 await p.fill('#agTexto', '2 cajas para el lanzamiento');
 await p.setInputFiles('#agArchivo', { name: 'whatsapp.png', mimeType: 'image/png', buffer: PNG });
+await p.waitForSelector('#agPrevia:not([hidden])', { timeout: 3000 }).catch(() => {});
 check('muestra la vista previa del recorte', await p.isVisible('#agPrevia'));
 await p.click('#agGuardar'); await p.waitForTimeout(900);
 const items = await agendaGuardada();

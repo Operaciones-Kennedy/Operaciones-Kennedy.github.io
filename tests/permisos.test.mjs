@@ -18,7 +18,7 @@ console.log('El administrador marca las casillas nuevas');
   await p.waitForTimeout(600);
   await p.click('.side-item[data-view="config"]'); await p.waitForTimeout(200);
   const casillas = await p.$$eval('#configLista li:first-child .config-liq', ls => ls.map(l => l.textContent.trim()).join(','));
-  check('cada correo tiene 4 casillas', casillas === 'Ve la liquidación,Ve el historial,Ve el seguimiento,Ve las solicitudes', casillas);
+  check('cada correo tiene 8 casillas', casillas === 'Ve la liquidación,Ve el historial,Ve el seguimiento,Ve las solicitudes,Ve los KPIs del día,Ve historial y reportes,Ve el reporte de gestión,Ve la liquidación del período', casillas);
   check('el correo se sigue leyendo', (await p.$$eval('#configLista li span', ss => ss.filter(s => s.offsetWidth > 100).length)) === 2);
   await p.check('#configLista li:first-child [data-permiso="conSeguimiento"] input'); await p.waitForTimeout(400);
   await p.check('#configLista li:first-child [data-permiso="conSolicitudes"] input'); await p.waitForTimeout(400);
