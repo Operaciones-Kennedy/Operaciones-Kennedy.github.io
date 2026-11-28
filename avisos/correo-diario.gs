@@ -58,13 +58,14 @@ function enviarAvisosDelDia(forzar) {
   const ruta = jsonDe(leer('hojasDeRuta/' + hoy, token));
   const despHoy = ((ruta && ruta.rows) || []).filter(r => r.cliente || r.direccion);
   const andinaHoy = despHoy.filter(r => r.envio === 'andina').length;
+  const retiraHoy = despHoy.filter(r => r.envio === 'retira').length;
 
   // 4) Pagos pendientes al transportista (sin los envíos directos de Andina, que no tienen costo).
   const pagos = pagosPendientes(token, hoy);
 
   const n = recordatorios.length + porResponder.length;
   const asunto = 'Ruteka · ' + fechaCorta(hoy) + ': ' + (n ? n + ' cosa(s) por gestionar' : 'todo al día');
-  const html = armarCorreo({ hoy, recordatorios, proximos, porResponder, despHoy, andinaHoy, pagos, n });
+  const html = armarCorreo({ hoy, recordatorios, proximos, porResponder, despHoy, andinaHoy, retiraHoy, pagos, n });
   MailApp.sendEmail({ to: para, subject: asunto, htmlBody: html, name: 'Avisos Ruteka' });
 }
 
@@ -90,7 +91,7 @@ function pagosPendientes(token, hoy) {
       const fecha = x.found.name.split('/').pop();
       (st.rows || []).forEach(r => {
         const tarifa = Number(r.tarifa) || 0;
-        if (r.envio === 'andina' || !tarifa || r.pagado || !(r.cliente || r.direccion)) return;
+        if (r.envio === 'andina' || r.envio === 'retira' || !tarifa || r.pagado || !(r.cliente || r.direccion)) return;
         total += tarifa; despachos++;
         if (!String(r.numeroFactura || '').trim()) sinFactura++;
         if (!masAntiguo || fecha < masAntiguo) masAntiguo = fecha;
@@ -107,8 +108,8 @@ function armarCorreo(d) {
   const tipos = { pedir: 'Pedir a Andina', coordinar: 'Coordinar con Andina', otro: 'Recordatorio' };
   const rec = d.recordatorios.map(x => '<b>' + esc(tipos[x.tipo] || 'Recordatorio') + '</b>' + (x.fecha < d.hoy ? ' <span style="color:#B3261E">(atrasado, ' + fechaCorta(x.fecha) + ')</span>' : '') + ' · ' + esc([x.frente, x.texto].filter(Boolean).join(' · ') || 'sin detalle') + (x.entrega ? ' · entrega ' + fechaCorta(x.entrega) : ''));
   const prox = d.proximos.map(x => fechaCorta(x.fecha) + ' · ' + esc(tipos[x.tipo] || 'Recordatorio') + ' · ' + esc(x.frente || ''));
-  const sol = d.porResponder.map(s => '<b>' + esc((s.solicitante && (s.solicitante.empresa || s.solicitante.nombre)) || 'Solicitud') + '</b> pidió ' + (s.despachos || []).length + ' despacho(s) para el ' + fechaCorta(s.fecha) + (s.envio === 'andina' ? ' · directo Andina' : ''));
-  const hoyTxt = d.despHoy.length ? [d.despHoy.length + ' despacho(s) en la ruta de hoy' + (d.andinaHoy ? ' · ' + d.andinaHoy + ' directo Andina (sin costo)' : '')] : [];
+  const sol = d.porResponder.map(s => '<b>' + esc((s.solicitante && (s.solicitante.empresa || s.solicitante.nombre)) || 'Solicitud') + '</b> pidió ' + (s.despachos || []).length + ' despacho(s) para el ' + fechaCorta(s.fecha) + (s.envio === 'andina' ? ' · directo Andina' : s.envio === 'retira' ? ' · retira directo' : ''));
+  const hoyTxt = d.despHoy.length ? [d.despHoy.length + ' despacho(s) en la ruta de hoy' + (d.andinaHoy ? ' · ' + d.andinaHoy + ' directo Andina (sin costo)' : '') + (d.retiraHoy ? ' · ' + d.retiraHoy + ' retira directo (sin costo)' : '')] : [];
   const p = d.pagos;
   const pagos = p.despachos ? [p.despachos + ' despacho(s) por pagar al transportista · <b>' + dinero(p.total) + '</b>', p.sinFactura + ' sin N° de factura · el más antiguo es del ' + fechaCorta(p.masAntiguo)] : [];
   return '<div style="font-family:Arial,Helvetica,sans-serif;color:#12302E;max-width:620px">' +

@@ -28,7 +28,7 @@
    ============================================================ */
 const MARCA = { nombre: "Ruteka", lema: "Todas tus rutas, en un solo lugar." };
 // Versión publicada (se ve en "Más" y en "Mi cuenta"): sirve para saber si un teléfono ya tiene lo último.
-const VERSION_APP = "2026-11-27 · 1";
+const VERSION_APP = "2026-11-28 · 1";
 
 /* ============================================================
    ADMINISTRADORES: solo estos correos ven todo el menú. Cualquier otro
@@ -1913,7 +1913,8 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
           <h3 class="sol-paso-tit" id="solPasoEnvio"><span aria-hidden="true">⇄</span>Tipo de envío</h3>
           <div class="sol-envio">
             <label class="sol-envio-op"><input type="radio" name="solEnvio" value="transportista" checked><b>Vía transportista</b><small>Con tarifa · va a la liquidación y a la PO</small></label>
-            <label class="sol-envio-op"><input type="radio" name="solEnvio" value="andina"><b>Directo Andina</b><small>Sin costo · solo gestión · cuenta en el reporte</small></label>
+            <label class="sol-envio-op"><input type="radio" name="solEnvio" value="andina"><b>Directo Andina</b><small>Entrega Andina · sin costo · solo gestión</small></label>
+            <label class="sol-envio-op"><input type="radio" name="solEnvio" value="retira"><b>Retira directo</b><small>Retira el cliente · sin costo · solo gestión</small></label>
           </div>
         </div>
         <div class="sol-paso" role="group" aria-labelledby="solPaso3">
@@ -2266,7 +2267,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
           <span><i class="ag-dot pedir"></i>Pedir a Andina</span>
           <span><i class="ag-dot coordinar"></i>Coordinar con Andina</span>
           <span><i class="ag-dot otro"></i>Otro</span>
-          <span><i class="ag-dot ruta"></i>Ruta del día (despachos)</span>
+          <span><i class="ag-dot ruta"></i>Ruta del día (despachos, con los directo Andina y retira directo)</span>
           <span><i class="ag-dot porresp"></i>Solicitud por responder</span>
         </div>
       </section>
@@ -2533,8 +2534,10 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   ];
   const servicioDeTarifa = monto => TARIFARIO.find(t => t.monto === Number(monto)) || null;
   // Envíos que entrega Andina directamente: sin costo, fuera de liquidación, PO y estado de cuenta.
-  const ENVIO_ANDINA = 'Directo Andina';
-  const esAndina = r => !!r && r.envio === 'andina';
+  // Envíos sin costo de transporte: «Directo Andina» (entrega Andina) y «Retira directo» (retira el cliente).
+  // No entran a liquidación, PO ni estado de cuenta, pero sí al Reporte de gestión.
+  const ENVIOS_SIN_COSTO = { andina: 'Directo Andina', retira: 'Retira directo' };
+  const esSinCosto = r => !!r && !!ENVIOS_SIN_COSTO[r.envio];
   // Del Excel: «1/2 camión», «medio camión», «camion completo»… → su tarifa.
   function tarifaDeServicio(texto){
     const n = String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
@@ -2998,7 +3001,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     const rango = enRango();
     $('liqEmailBox').hidden = rango;
     $('thLiqFecha').hidden = !rango;
-    const filas = (rango ? filasDelRango() : state.rows).filter(r => !esAndina(r));
+    const filas = (rango ? filasDelRango() : state.rows).filter(r => !esSinCosto(r));
     const numeros = numerar(filas);
 
     let total = 0, pagado = 0, vbConforme = 0, vbObservado = 0, vbTotal = 0;
@@ -3173,7 +3176,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
 
   // Comprobante de liquidación (un día o un período). Si trae "periodo", agrega la columna Fecha.
   function abrirComprobante(o){
-    const rows = (o.rows || []).filter(r => !esAndina(r));
+    const rows = (o.rows || []).filter(r => !esSinCosto(r));
     if(!rows.length){ showDialog('No hay despachos para liquidar.'); return; }
     const conFecha = !!o.periodo;
     const cargo = cargoLiquidacion(rows);
@@ -4190,12 +4193,12 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   const DIAS_RECORDATORIO = 7;
   let lpSoloPendientes = '';
   function diasDesde(fecha){ const [y, m, d] = fecha.split('-').map(Number); return Math.floor((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000); }
-  const pendienteVB = r => !esAndina(r) && r.estado === 'entregado' && vistoBuenoDe(r).estado === 'pendiente' && diasDesde(r._fecha) > DIAS_RECORDATORIO;
-  const pendienteFactura = r => !esAndina(r) && r.estado === 'entregado' && !String(r.numeroFactura || '').trim() && diasDesde(r._fecha) > DIAS_RECORDATORIO;
+  const pendienteVB = r => !esSinCosto(r) && r.estado === 'entregado' && vistoBuenoDe(r).estado === 'pendiente' && diasDesde(r._fecha) > DIAS_RECORDATORIO;
+  const pendienteFactura = r => !esSinCosto(r) && r.estado === 'entregado' && !String(r.numeroFactura || '').trim() && diasDesde(r._fecha) > DIAS_RECORDATORIO;
   function filasLiqPeriodo(){
     const t = $('lpTransportista').value;
     const d = $('lpDepartamento').value;
-    return periodo.rows.filter(r => !esAndina(r) && (!t || (r._transportista || r._transportistaEmail || 'Sin nombre') === t) && (!d || deptoDe(r) === d)
+    return periodo.rows.filter(r => !esSinCosto(r) && (!t || (r._transportista || r._transportistaEmail || 'Sin nombre') === t) && (!d || deptoDe(r) === d)
       && (lpSoloPendientes !== 'vb' || pendienteVB(r)) && (lpSoloPendientes !== 'factura' || pendienteFactura(r)));
   }
   function pintarRecordatorio(){
@@ -4214,7 +4217,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     if(!win){ showDialog('El navegador bloqueó la ventana. Permite pop-ups para este sitio e intenta de nuevo.'); return; }
     win.document.write('<p style="font-family:Arial;padding:30px">Armando el cierre del período…</p>');
     if(poLista.length && !poDespachos.cargado) await cargarDespachosPO();
-    const rows = periodo.rows.filter(r => !filaVacia(r) && !esAndina(r));
+    const rows = periodo.rows.filter(r => !filaVacia(r) && !esSinCosto(r));
     const solPorId = new Map(mesesDelPeriodo().flatMap(m => rgSol.porMes[m] || []).concat(todasLasSolicitudes()).map(x => [x.id, x]));
     const agDe = r => agenciaCanonica(r.agencia || ((solPorId.get(r.solicitudId) || {}).solicitante || {}).empresa || '') || 'Sin agencia';
     const ent = rows.filter(r => r.estado === 'entregado'), noEnt = rows.filter(r => r.estado === 'no-entregado');
@@ -4525,7 +4528,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   // Despachos de todas las rutas; el día abierto se toma de este dispositivo (lo más nuevo).
   function despachosParaPO(){
     const abiertos = state.rows.filter(r => !filaVacia(r)).map(r => Object.assign({}, r, { _fecha: hojaId, _transportista: (state.transportista || '').replace(/^—.*—$/, '').trim() }));
-    return poDespachos.rows.filter(r => r._fecha !== hojaId).concat(abiertos).filter(r => !esAndina(r))
+    return poDespachos.rows.filter(r => r._fecha !== hojaId).concat(abiertos).filter(r => !esSinCosto(r))
       .sort((a, b) => a._fecha.localeCompare(b._fecha));
   }
   // Usado = tarifas de sus despachos. Facturado = facturas registradas en la PO + las que solo
@@ -5016,7 +5019,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     const ev = [];
     agenda.items.filter(x => x.fecha === f).forEach(x => ev.push({ cls: x.tipo + (x.hecho ? ' hecho' : ''), txt: (x.frente || AG_TIPOS[x.tipo]) + (x.texto ? ' · ' + x.texto : ''), id: x.id }));
     const ruta = f === hojaId ? resumenDe(state, hojaId) : agRutas.porFecha[f];
-    if(ruta && ruta.despachos) ev.push({ cls: 'ruta', txt: 'Ruta · ' + ruta.despachos + ' despacho(s)' + (ruta.andina ? ' · ' + ruta.andina + ' directo Andina' : ''), ruta: f });
+    if(ruta && ruta.despachos) ev.push({ cls: 'ruta', txt: 'Ruta · ' + ruta.despachos + ' despacho(s)' + (ruta.andina ? ' · ' + ruta.andina + ' directo Andina' : '') + (ruta.retira ? ' · ' + ruta.retira + ' retira directo' : ''), ruta: f });
     agSolicitudes().filter(s => (s.estado === 'pendiente' && s.fecha === f) || (s.estado === 'propuesta' && s.fechaPropuesta === f))
       .forEach(s => ev.push({ cls: 'porresp', txt: 'Por responder · ' + ((s.solicitante && (s.solicitante.empresa || s.solicitante.nombre)) || 'Solicitud'), sol: true }));
     return ev;
@@ -6449,15 +6452,15 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     sel.setAttribute('aria-label', 'Tarifa');
     sel.appendChild(new Option('Elegir…', ''));
     TARIFARIO.forEach(t => sel.appendChild(new Option(t.nombre + ' · ' + formatMoney(t.monto), String(t.monto))));
-    sel.appendChild(new Option(ENVIO_ANDINA + ' · sin costo', 'andina'));
+    Object.entries(ENVIOS_SIN_COSTO).forEach(([k, nombre]) => sel.appendChild(new Option(nombre + ' · sin costo', k)));
     const actual = Number(row.tarifa) || 0;
     if(actual && !servicioDeTarifa(actual)) sel.appendChild(new Option(formatMoney(actual) + ' (fuera de tarifario)', String(actual)));
-    sel.value = esAndina(row) ? 'andina' : actual ? String(actual) : '';
-    sel.classList.toggle('vacia', !actual && !esAndina(row));
-    sel.classList.toggle('andina', esAndina(row));
+    sel.value = esSinCosto(row) ? row.envio : actual ? String(actual) : '';
+    sel.classList.toggle('vacia', !actual && !esSinCosto(row));
+    sel.classList.toggle('andina', esSinCosto(row));
     sel.addEventListener('change', () => {
-      if(sel.value === 'andina'){
-        row.envio = 'andina'; row.tarifa = 0; row.servicio = ENVIO_ANDINA;
+      if(ENVIOS_SIN_COSTO[sel.value]){
+        row.envio = sel.value; row.tarifa = 0; row.servicio = ENVIOS_SIN_COSTO[sel.value];
         sel.classList.remove('vacia'); sel.classList.add('andina');
         recalcTotal(); commit();
         return;
@@ -7170,7 +7173,8 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       entregados: rows.filter(r => r.estado === 'entregado').length,
       noEntregados: rows.filter(r => r.estado === 'no-entregado').length,
       totalTarifa: rows.reduce((a, r) => a + (Number(r.tarifa) || 0), 0),
-      andina: rows.filter(esAndina).length
+      andina: rows.filter(r => r.envio === 'andina').length,
+      retira: rows.filter(r => r.envio === 'retira').length
     };
   }
 
@@ -7517,7 +7521,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
           cliente: d.cliente || '', direccion: d.direccion || '', comuna: d.comuna || '', contacto: d.contacto || '', productos: d.productos || '',
           creadoAt: sol.creadoAt, solicitudId: sol.id, agencia: agenciaCanonica(sol.solicitante && sol.solicitante.empresa),
           eventos: [{ tipo: 'solicitado', at: sol.creadoAt, por: sol.por || '' }, { tipo: 'programado', at: ahora, por: programadoPor }]
-        }, sol.envio === 'andina' ? { envio: 'andina', tarifa: 0, servicio: ENVIO_ANDINA } : {})));
+        }, ENVIOS_SIN_COSTO[sol.envio] ? { envio: sol.envio, tarifa: 0, servicio: ENVIOS_SIN_COSTO[sol.envio] } : {})));
         tx.set(ref, { json: JSON.stringify(st), fecha, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: quien }, { merge: true });
         return st;
       });
@@ -7595,7 +7599,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     const ahora = new Date();
     const notas = $('solNotas').value.trim();
     const envioSel = document.querySelector('input[name="solEnvio"]:checked');
-    const envio = !modoTransportista && envioSel && envioSel.value === 'andina' ? 'andina' : '';
+    const envio = !modoTransportista && envioSel && ENVIOS_SIN_COSTO[envioSel.value] ? envioSel.value : '';
     const sol = { id: 'sol' + uid(), creadoAt: ahora.toISOString(), mes: mesDe(ahora), por: currentEmail(), solicitante, fecha, notas, estado: 'pendiente', despachos, ...(envio ? { envio } : {}),
       historial: [{ accion: 'solicitada', at: ahora.toISOString(), por: currentEmail(), nombre: solicitante.nombre, fecha }] };
     try{ localStorage.setItem('ruteka_solicitante', JSON.stringify(solicitante)); }catch(e){}
@@ -7777,7 +7781,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     }
     const meta = nuevo('div', 'sol-meta');
     meta.append(nuevo('b', '', sol.despachos.length + (sol.despachos.length === 1 ? ' despacho' : ' despachos')), document.createTextNode('Enviada ' + fechaCorta(sol.creadoAt)));
-    if(sol.envio === 'andina') meta.appendChild(nuevo('span', 'envio-andina-pill', 'Directo Andina · sin costo'));
+    if(ENVIOS_SIN_COSTO[sol.envio]) meta.appendChild(nuevo('span', 'envio-andina-pill', ENVIOS_SIN_COSTO[sol.envio] + ' · sin costo'));
     fechas.appendChild(meta);
     card.appendChild(fechas);
     // Despachos
