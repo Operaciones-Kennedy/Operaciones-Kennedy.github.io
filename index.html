@@ -28,7 +28,7 @@
    ============================================================ */
 const MARCA = { nombre: "Ruteka", lema: "Todas tus rutas, en un solo lugar." };
 // Versión publicada (se ve en "Más" y en "Mi cuenta"): sirve para saber si un teléfono ya tiene lo último.
-const VERSION_APP = "2026-11-28 · 1";
+const VERSION_APP = "2026-11-28 · 2";
 
 /* ============================================================
    ADMINISTRADORES: solo estos correos ven todo el menú. Cualquier otro
@@ -1498,6 +1498,11 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   .ag-ficha.pedir{ background:#E8833A; color:#12302E; }
   .ag-ficha.coordinar{ background:#2F5FD0; color:#FFFFFF; }
   .ag-ficha.otro{ background:#5B6B8A; color:#FFFFFF; }
+  .ag-ficha.reprogramar{ background:#C0392B; color:#FFFFFF; }
+  .ag-dot.reprogramar{ background:#C0392B; }
+  .ag-hoy-item.reprogramar b{ color:#FFB4A8; }
+  .ag-det-tipo.reprogramar{ color:#C0392B; }
+  .ag-wa{ display:block; text-align:center; padding:10px; border-radius:10px; background:#1F9D55; color:#FFFFFF !important; font-weight:700; text-decoration:none; }
   .ag-ficha.hecho{ opacity:.45; text-decoration:line-through; }
   .ag-ficha.ruta{ background:#E3ECEA; color:#3E5654; border:1px solid #B9CCC9; }
   .ag-ficha.porresp{ background:#FFFFFF; color:#0B7A6B; border:1.5px dashed #0B7A6B; }
@@ -1524,6 +1529,10 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   .sol-envio-op:has(input:checked){ border-color:var(--marca-principal, #0B7A6B); background:var(--ok-bg); }
   .envio-andina-pill{ display:inline-block; padding:2px 8px; border-radius:999px; border:1.5px dashed #0B7A6B; color:#0B7A6B; font-size:12px; font-weight:700; }
   select.tarifa.andina{ border-style:dashed; border-color:#0B7A6B; color:#0B7A6B; font-weight:700; }
+  .rg-cumple-total{ display:flex; align-items:baseline; gap:12px; margin:6px 0 12px; }
+  .rg-cumple-total b{ font-size:40px; font-weight:800; color:var(--marca-principal, #0B7A6B); }
+  .rg-cumple-total span{ color:var(--text-muted, #4A615F); }
+  .rg-acc{ margin:10px 0 0; }
   .rg-novedades{ background:var(--warn-bg); color:var(--warn); border-radius:12px; padding:12px 16px; font-size:14px; }
   .rg-env.nueva{ border-color:var(--marca-acento, #f08a3c); box-shadow:0 0 0 2px rgba(240,138,60,.25); }
   @media print{
@@ -2267,6 +2276,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
           <span><i class="ag-dot pedir"></i>Pedir a Andina</span>
           <span><i class="ag-dot coordinar"></i>Coordinar con Andina</span>
           <span><i class="ag-dot otro"></i>Otro</span>
+          <span><i class="ag-dot reprogramar"></i>Reprogramar (no entregado)</span>
           <span><i class="ag-dot ruta"></i>Ruta del día (despachos, con los directo Andina y retira directo)</span>
           <span><i class="ag-dot porresp"></i>Solicitud por responder</span>
         </div>
@@ -4953,7 +4963,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   /* ---------- Mi agenda: recordatorios con su recorte, rutas y solicitudes del mes ---------- */
   // Los recordatorios viven en hojasDeRuta/agenda (solo administradores). El recorte va a Storage.
   const AG_DOC = 'agenda';
-  const AG_TIPOS = { pedir: 'Pedir a Andina', coordinar: 'Coordinar con Andina', otro: 'Otro' };
+  const AG_TIPOS = { reprogramar: 'Reprogramar entrega', pedir: 'Pedir a Andina', coordinar: 'Coordinar con Andina', otro: 'Otro' };
   let agenda = { items: [] }, agMes = fechaLocal().slice(0, 7), agSel = null, agRecorte = null, agBorrar = null;
   const agSolMes = {}, agRutas = { cargado: false, cargando: false, porFecha: {} };
   let agEscuchando = false;
@@ -5095,10 +5105,20 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     box.innerHTML = '<p class="ag-det-tipo ' + it.tipo + '">' + escapeHtml(AG_TIPOS[it.tipo] || 'Recordatorio') + ' · ' + escapeHtml(fechaL(it.fecha)) + '</p>' +
       '<h3>' + escapeHtml(it.frente || '(sin nombre)') + '</h3>' +
       (it.texto ? '<p>' + escapeHtml(it.texto) + '</p>' : '') +
-      (it.entrega ? '<p class="ag-det-sub">Entrega: ' + escapeHtml(fechaL(it.entrega)) + '</p>' : '') + rec +
+      (it.entrega ? '<p class="ag-det-sub">Entrega: ' + escapeHtml(fechaL(it.entrega)) + '</p>' : '') +
+      (it.despacho ? '<p class="ag-det-sub">' + escapeHtml([it.despacho.direccion, it.despacho.comuna].filter(Boolean).join(', ')) + (it.despacho.contacto ? ' · ' + escapeHtml(it.despacho.contacto) : '') + (it.rutaFecha ? '<br>Ruta del ' + escapeHtml(fechaDM(it.rutaFecha)) : '') + '</p>' : '') +
+      (it.tipo === 'reprogramar' && !it.recorte ? '' : rec) +
       '<p class="ag-det-sub">' + (it.hecho ? '✅ Hecho' + (it.hechoAt ? ' el ' + escapeHtml(fechaCorta(it.hechoAt)) : '') : 'Pendiente') + '</p>';
     const acc = document.createElement('div'); acc.className = 'ag-det-acc';
-    const crear = boton('Crear solicitud con esto', 'crear', 'primary', () => agCrearSolicitud(it));
+    const crear = boton(it.tipo === 'reprogramar' ? 'Reprogramar: crear solicitud' : 'Crear solicitud con esto', 'crear', 'primary', () => agCrearSolicitud(it));
+    if(it.tipo === 'reprogramar' && it.despacho){
+      const wa = enlaceWhatsApp(Object.assign({}, it.despacho, { estado: 'no-entregado', entrega: { motivo: it.motivo || '' } }));
+      if(wa){
+        const a = document.createElement('a'); a.className = 'ag-wa'; a.href = wa; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = '💬 Escribirle por WhatsApp';
+        acc.appendChild(a);
+      }
+    }
     const hecho = boton(it.hecho ? 'Volver a pendiente' : 'Marcar como hecho', 'hecho', '', () => marcarAgenda(it.id, !it.hecho));
     const borrar = boton(agBorrar === it.id ? '¿Seguro? Toca de nuevo para borrar' : 'Borrar', 'borrar', 'peligro', () => {
       if(agBorrar !== it.id){ agBorrar = it.id; pintarDetalleAgenda(); return; }
@@ -5118,8 +5138,9 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     limpiarFormSolicitud();
     if(it.frente) $('solEmpresa').value = it.frente;
     if(it.entrega) $('solFecha').value = it.entrega;
+    if(it.despacho){ $('solFilas').innerHTML = ''; filaSolicitud(it.despacho); }
     $('solNotas').value = [it.texto, 'Desde Mi agenda'].filter(Boolean).join(' · ');
-    const env = document.querySelector('input[name="solEnvio"][value="' + (it.tipo === 'coordinar' ? 'andina' : 'transportista') + '"]');
+    const env = document.querySelector('input[name="solEnvio"][value="' + (it.tipo === 'coordinar' ? 'andina' : (it.despacho && it.despacho.envio) || 'transportista') + '"]');
     if(env) env.checked = true;
     const form = document.querySelector('#viewSolicitudes .sol-form');
     if(form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -5181,6 +5202,37 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   $('agSiguiente').addEventListener('click', () => agMover(1));
   $('agHoyBtn').addEventListener('click', () => { agMes = fechaLocal().slice(0, 7); pintarAgenda(); });
   window.__agenda = () => agenda;
+
+  // Despachos «No entregado» → recordatorio «Reprogramar entrega» en Mi agenda (una vez por despacho).
+  // Lo crea el administrador con Ruteka abierto (la agenda solo la escribe un administrador); si después
+  // se entrega, el recordatorio queda hecho solo.
+  async function agendaNoEntregados(){
+    if(!db || modoTransportista || sinSesion() || !firebaseReady) return;
+    const limite = Date.now() - 7 * 24 * 3600 * 1000;
+    const nuevos = state.rows.filter(r => r.estado === 'no-entregado' && !r.agendaReprog
+      && Date.parse((r.entrega && r.entrega.registradoAt) || ((r.eventos || []).filter(e => e.tipo === 'no-entregado').map(e => e.at).pop()) || 0) >= limite);
+    const resueltos = state.rows.filter(r => r.estado === 'entregado' && r.agendaReprog && agenda.items.some(x => x.id === r.agendaReprog && !x.hecho));
+    if(!nuevos.length && !resueltos.length) return;
+    const hoy = fechaLocal();
+    const items = nuevos.map(r => {
+      const id = 'ag' + uid();
+      r.agendaReprog = id;
+      const motivo = (r.entrega && r.entrega.motivo) || '';
+      return { id, fecha: hoy, tipo: 'reprogramar', frente: r.cliente || '(sin cliente)', texto: 'No entregado' + (motivo ? ': ' + motivo : ''), motivo,
+        rutaFecha: hojaId, rowId: r.id, despacho: { cliente: r.cliente || '', direccion: r.direccion || '', comuna: r.comuna || '', contacto: r.contacto || '', productos: r.productos || '', envio: r.envio || '' },
+        hecho: false, creadoAt: new Date().toISOString(), por: 'automático' };
+    });
+    const cerrar = new Set(resueltos.map(r => r.agendaReprog));
+    if(items.length) commit(); // se marca antes en el despacho, para no repetirlo
+    try{
+      await cambiarAgenda(lista => {
+        items.forEach(it => { if(!lista.some(x => x.rowId === it.rowId && x.rutaFecha === it.rutaFecha && !x.hecho)) lista.push(it); });
+        lista.forEach(x => { if(cerrar.has(x.id) && !x.hecho){ x.hecho = true; x.hechoAt = new Date().toISOString(); x.hechoPor = 'entregado en un nuevo intento'; } });
+      });
+    }catch(err){ console.warn('No se pudo agendar la reprogramación', err); }
+  }
+  setInterval(() => { agendaNoEntregados(); }, 60 * 1000);
+  window.__agendaNoEntregados = agendaNoEntregados;
 
   /* ---------- Estado de cuenta de un área: pagado y adeudado a la fecha ---------- */
   const normArea = t => String(t || '').trim().toLowerCase();
@@ -5508,6 +5560,15 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     h.push('<section class="rg-sec"><h2>Calidad del servicio</h2><p class="rg-sub">Despachos no entregados y su motivo.</p>' +
       (motivos.length ? motivos.map(m => '<div class="rg-cm"><span>' + escapeHtml(m.m) + '</span><span class="t"><i style="width:' + (m.n / motivos[0].n * 100) + '%;background:var(--coral)"></i></span><b>' + m.n + '</b></div>').join('') : '<p class="rg-mas">No hubo despachos no entregados en el período.</p>') +
       (reprog ? '<p class="rg-mas">' + reprog + ' despacho(s) se entregaron después de un primer intento fallido.</p>' : '') + '</section>');
+    // Cumplimiento por agencia (OTIF simple): a tiempo = entregado el mismo día de su ruta; a la primera = sin intentos fallidos.
+    rgCumplimiento = cumplimientoPor(rows, r => r._agencia || 'Sin agencia');
+    const cTot = cumplimientoPor(rows, () => 'Total')[0];
+    h.push('<section class="rg-sec"><h2>Cumplimiento por ' + (esAgencia ? 'despacho' : 'agencia') + '</h2><p class="rg-sub">Entregado a tiempo = el mismo día de su ruta. A la primera = sin intentos fallidos. Cumplimiento = las dos cosas a la vez.</p>' +
+      (cTot && cTot.cerrados ? '<div class="rg-cumple-total"><b>' + pctRg(cTot.cumple, cTot.cerrados) + '</b> <span>de cumplimiento · ' + cTot.cumple + ' de ' + cTot.cerrados + ' despacho(s) cerrados</span></div>' +
+        '<div class="table-wrap"><table class="hist-table rg-cumple"><thead><tr><th>' + (esAgencia ? 'Agencia' : 'Agencia') + '</th><th>Cerrados</th><th>Entregados</th><th>A tiempo</th><th>A la primera</th><th>Cumplimiento</th><th>Principal motivo de no entrega</th></tr></thead><tbody>' +
+        rgCumplimiento.map(x => '<tr><td>' + escapeHtml(x.k) + '</td><td>' + x.cerrados + '</td><td>' + x.entregados + '</td><td>' + pctRg(x.aTiempo, x.cerrados) + '</td><td>' + pctRg(x.aLaPrimera, x.cerrados) + '</td><td><b>' + pctRg(x.cumple, x.cerrados) + '</b></td><td>' + escapeHtml(x.motivo || '—') + '</td></tr>').join('') +
+        '</tbody></table></div><p class="rg-acc"><button type="button" class="rg-mostrar" id="rgExcelCumple">📊 Exportar cumplimiento a Excel (por agencia y por cliente)</button></p>'
+        : '<p class="rg-mas">Todavía no hay despachos cerrados en el período.</p>') + '</section>');
     // Detalle
     const agFiltro = [...new Set(rows.map(r => r._agencia || 'Sin agencia'))].sort();
     if(rgFiltro && !agFiltro.includes(rgFiltro)) rgFiltro = '';
@@ -5537,10 +5598,49 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
       '<div><dt>Agencia</dt><dd>Empresa de la solicitud en Ruteka de la que salió el despacho.</dd></div>' +
       '<div><dt>Punto de contacto</dt><dd>Persona que pidió al menos una solicitud a nombre de la agencia.</dd></div></dl></section>');
     cuerpo.innerHTML = h.join('');
+    rgFilasCumple = rows;
+    const bx = $('rgExcelCumple'); if(bx) bx.addEventListener('click', exportarCumplimiento);
     pintarMapaReporte();
     if(esAgencia) guardarVisitaReporte();
   }
-  let rgPuntosMapa = [];
+  let rgPuntosMapa = [], rgCumplimiento = [], rgFilasCumple = [];
+  const pctRg = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  // Un despacho cerrado (entregado o no entregado) cumple si se entregó el mismo día de su ruta y sin intentos fallidos.
+  function cumplimientoDe(r){
+    const fallos = (r.eventos || []).filter(e => e.tipo === 'no-entregado').length;
+    const ent = r.estado === 'entregado';
+    const dia = r.entrega && r.entrega.registradoAt ? fechaLocal(new Date(r.entrega.registradoAt)) : r._fecha;
+    const aTiempo = ent && dia <= r._fecha;
+    const aLaPrimera = ent && !fallos;
+    return { cerrado: ent || r.estado === 'no-entregado', ent, aTiempo, aLaPrimera, cumple: aTiempo && aLaPrimera };
+  }
+  function cumplimientoPor(rows, clave){
+    const m = new Map();
+    rows.forEach(r => {
+      const c = cumplimientoDe(r);
+      if(!c.cerrado) return;
+      const k = clave(r);
+      const x = m.get(k) || { k, cerrados: 0, entregados: 0, aTiempo: 0, aLaPrimera: 0, cumple: 0, motivos: {} };
+      x.cerrados++; if(c.ent) x.entregados++; if(c.aTiempo) x.aTiempo++; if(c.aLaPrimera) x.aLaPrimera++; if(c.cumple) x.cumple++;
+      const fallo = r.estado === 'no-entregado' || (r.eventos || []).some(e => e.tipo === 'no-entregado');
+      if(fallo){ const mot = ((r.entrega && r.entrega.motivo) || 'Sin motivo registrado').trim(); x.motivos[mot] = (x.motivos[mot] || 0) + 1; }
+      m.set(k, x);
+    });
+    return [...m.values()].map(x => Object.assign(x, { motivo: (Object.entries(x.motivos).sort((a, b) => b[1] - a[1])[0] || [''])[0] }))
+      .sort((a, b) => b.cerrados - a.cerrados);
+  }
+  function exportarCumplimiento(){
+    const fila = x => ({ 'Despachos cerrados': x.cerrados, 'Entregados': x.entregados, 'A tiempo': x.aTiempo, 'A la primera': x.aLaPrimera, 'Cumplen (a tiempo y a la primera)': x.cumple,
+      '% cumplimiento': x.cerrados ? Math.round(x.cumple / x.cerrados * 100) / 100 : 0, 'Principal motivo de no entrega': x.motivo || '' });
+    const porAgencia = cumplimientoPor(rgFilasCumple, r => r._agencia || 'Sin agencia').map(x => Object.assign({ 'Agencia': x.k }, fila(x)));
+    const porCliente = cumplimientoPor(rgFilasCumple, r => (r.cliente || '(sin cliente)').trim()).map(x => Object.assign({ 'Cliente': x.k }, fila(x)));
+    const detalle = rgFilasCumple.filter(r => cumplimientoDe(r).cerrado).map(r => { const c = cumplimientoDe(r); return { 'Fecha': fechaDM(r._fecha) + '/' + r._fecha.slice(0, 4), 'Cliente': r.cliente || '', 'Agencia': r._agencia || '', 'Comuna': r.comuna || '', 'Estado': (ESTADOS.find(e => e.value === r.estado) || ESTADOS[0]).label, 'A tiempo': c.aTiempo ? 'Sí' : 'No', 'A la primera': c.aLaPrimera ? 'Sí' : 'No', 'Motivo': (r.entrega && r.entrega.motivo) || '' }; });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(porAgencia.length ? porAgencia : [{ 'Agencia': 'Sin datos' }]), 'Por agencia');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(porCliente.length ? porCliente : [{ 'Cliente': 'Sin datos' }]), 'Por cliente');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detalle.length ? detalle : [{ 'Fecha': '' }]), 'Detalle');
+    XLSX.writeFile(wb, 'cumplimiento-' + periodo.desde + '-al-' + periodo.hasta + '.xlsx');
+  }
   function pintarMapaReporte(){
     const cont = document.getElementById('rgMapa');
     if(!cont || !rgPuntosMapa.length) return;

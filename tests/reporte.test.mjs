@@ -40,6 +40,12 @@ check('las 6 agencias aparecen, con su canal', ags.length === 6 && ags.find(a =>
 check('avisa los despachos sin agencia', (await p.textContent('#rgCuerpo')).includes('2 despacho(s) del período no tienen agencia'));
 check('el resumen menciona la gestión con las agencias', (await p.textContent('.rg-resumen')).includes('ingresan sus solicitudes directamente en Ruteka'));
 check('motivo de no entrega', (await p.textContent('#rgCuerpo')).includes('Local cerrado'));
+check('cumplimiento total: a tiempo y a la primera', (await p.textContent('.rg-cumple-total')).replace(/\s+/g, ' ').includes('67% de cumplimiento · 4 de 6'), await p.textContent('.rg-cumple-total'));
+const filasC = await p.$$eval('table.rg-cumple tbody tr', trs => trs.map(t => [...t.children].map(c => c.textContent)));
+const az = filasC.find(f => f[0] === 'Azerta');
+check('por agencia: el reintento cuenta a tiempo pero no a la primera', az && az[3] === '100%' && az[4] === '0%' && az[5] === '0%', JSON.stringify(filasC));
+const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#rgExcelCumple')]);
+check('exporta el cumplimiento a Excel', /^cumplimiento-2026-10-01-al-2026-10-31\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
 check('detalle con foto de cada entrega', (await p.$$('.rg-env')).length === 6 && (await p.$$('.rg-env img')).length === 4);
 await p.click('.rg-filtros [data-rg-ag="Burson"]'); await p.waitForTimeout(150);
 check('filtrar el detalle por agencia', (await p.$$('.rg-env')).length === 2);
