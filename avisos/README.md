@@ -4,7 +4,7 @@ Cada día hábil, a las 8:00 (hora de Chile), Ruteka te manda un correo con lo q
 
 - los recordatorios de **Mi agenda** de hoy y los atrasados, y los de los próximos 3 días;
 - las solicitudes que esperan tu respuesta;
-- los despachos de la ruta de hoy (y cuántos son directo Andina);
+- los despachos de la ruta de hoy (y cuántos son directo Andina o retira directo);
 - los pagos pendientes al transportista: monto, cuántos no tienen N° de factura y el más antiguo.
 
 Lo envía un script de Google (Apps Script) que vive en la cuenta de Gmail que envía los avisos. Es gratis y no necesita cambiar el plan de Firebase. Tu correo y las claves **no** van en el repositorio (es público): se guardan dentro del script.
