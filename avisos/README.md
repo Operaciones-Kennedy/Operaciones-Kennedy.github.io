@@ -16,6 +16,8 @@ El script hace dos cosas:
 | Solicitud rechazada | a la agencia, contigo en copia |
 | Una agencia pide, acepta, propone otra fecha o cancela | a ti |
 
+«La agencia» es quien pidió la solicitud en Ruteka **más** los **Correos para avisos** de la solicitud. Ese campo sirve para las agencias que no usan Ruteka (WIIN, AZERTA, Comités…): al cargar su pedido escribes el correo de su contacto, o varios separados por coma. También se puede agregar o cambiar después, en la tarjeta de la solicitud. Si cargas tú una solicitud sin correos para avisos, el aviso te llega solo a ti.
+
 Solo se avisa lo que pase **después de instalarlo**; lo antiguo no se reenvía.
 
 ### Modo prueba (viene activado)

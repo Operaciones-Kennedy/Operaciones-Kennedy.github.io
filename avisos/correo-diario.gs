@@ -237,7 +237,7 @@ function revisarNovedades() {
       const ev = (r.eventos || []).filter(e => e.tipo === r.estado).map(e => e.at).pop() || (r.entrega && r.entrega.registradoAt) || '';
       if (!ev || ev < desde) return;
       const sol = r.solicitudId ? solPorId[r.solicitudId] : null;
-      if (r.estado === 'entregado' && !sol) return; // las entregas sin agencia no generan aviso
+      if (r.estado === 'entregado' && !destinatarios(sol, yo)) return; // las entregas sin agencia a quien avisar no generan aviso
       novedades.push({ clave: 'r|' + fecha + '|' + r.id + '|' + r.estado + '|' + ev, tipo: r.estado, row: r, fecha, sol, aAgencia: !!sol });
     });
   });
@@ -246,8 +246,8 @@ function revisarNovedades() {
   novedades.forEach(nv => {
     if (enviados[nv.clave]) return;
     const a = aviso(nv.tipo, nv);
-    const agencia = nv.sol && /^[^@\s]+@[^@\s]+$/.test(String(nv.sol.por || '').trim()) ? String(nv.sol.por).trim().toLowerCase() : '';
-    const vaAAgencia = nv.aAgencia && agencia && agencia !== yo.toLowerCase();
+    const agencia = nv.aAgencia ? destinatarios(nv.sol, yo) : '';
+    const vaAAgencia = !!agencia;
     if (vaAAgencia && prueba) {
       MailApp.sendEmail({ to: yo, subject: '[Prueba · iría a ' + agencia + '] ' + a.asunto, htmlBody: a.html, name: 'Avisos Ruteka' });
     } else if (vaAAgencia) {
@@ -263,6 +263,19 @@ function revisarNovedades() {
   Object.keys(enviados).forEach(k => { if (enviados[k] < limite) delete enviados[k]; });
   props.setProperty('ENVIADOS', JSON.stringify(enviados));
   if (n) Logger.log('Avisos enviados: ' + n + (prueba ? ' (modo prueba)' : ''));
+}
+
+/**
+ * Correos de la agencia para una solicitud: quien la pidió en Ruteka (si no fue la operación)
+ * más los «Correos para avisos» de la solicitud. Sin repetir y sin el tuyo (vas en copia).
+ */
+function destinatarios(sol, yo) {
+  if (!sol) return '';
+  const valido = x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
+  const lista = [].concat(sol.porOperacion ? [] : [sol.por], sol.avisar || [])
+    .map(x => String(x || '').trim().toLowerCase())
+    .filter(x => valido(x) && x !== String(yo).trim().toLowerCase());
+  return lista.filter((x, i) => lista.indexOf(x) === i).join(', ');
 }
 
 /** Arma el asunto y el cuerpo de cada aviso. */

@@ -1,0 +1,43 @@
+// «Correos para avisos» en las solicitudes: para agencias que no usan Ruteka.
+import { launch, open, check, sinErrores } from './harness.mjs';
+const b = await launch();
+const f = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hoy = new Date();
+const MES = f(hoy).slice(0, 7);
+const MANANA = f(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1));
+const p = await open(b, { setup: `(() => { window.__fakeParams = { email: 'jefe@prueba.cl', admins: ['jefe@prueba.cl'], seed: [] }; })()`, width: 1280 });
+await p.waitForTimeout(700);
+const sols = () => p.evaluate(m => JSON.parse(window.__fs.docs['hojasDeRuta/sol_' + m].json).solicitudes, MES);
+
+await p.click('.side-item[data-view="solicitudes"]'); await p.waitForTimeout(300);
+console.log('La operación carga una solicitud de WIIN con sus correos');
+await p.fill('#solNombre', 'Carolina');
+await p.fill('#solEmpresa', 'WIIN');
+await p.fill('#solFecha', MANANA);
+await p.fill('#solFilas input[data-k="cliente"]', 'Estadio Nacional');
+await p.fill('#solAvisar', 'carolina@wiin');
+await p.click('#solEnviar'); await p.waitForTimeout(400);
+check('un correo mal escrito no se acepta', (await p.textContent('#solMsg')).includes('Revisa los correos'));
+await p.fill('#solAvisar', 'Carolina@wiin.cl, luis@wiin.cl;carolina@wiin.cl');
+await p.click('#solEnviar'); await p.waitForTimeout(900);
+let s = (await sols())[0];
+check('guarda los correos limpios y sin repetir', s && s.avisar.join() === 'carolina@wiin.cl,luis@wiin.cl', JSON.stringify(s && s.avisar));
+check('marca que la cargó la operación', s.porOperacion === true);
+check('el campo queda vacío para la siguiente', (await p.inputValue('#solAvisar')) === '');
+check('la tarjeta muestra a quién se avisa', (await p.textContent('#solLista')).includes('Avisos por correo: carolina@wiin.cl, luis@wiin.cl'));
+
+console.log('Cambiar los correos desde la tarjeta');
+await p.click('#solLista [data-acc="avisos"]'); await p.waitForTimeout(200);
+check('abre el campo con los correos actuales', (await p.inputValue('#solLista .sol-avisos-input')) === 'carolina@wiin.cl, luis@wiin.cl');
+await p.fill('#solLista .sol-avisos-input', 'nuevo@wiin.cl');
+await p.click('#solLista [data-acc="avisos-guardar"]'); await p.waitForTimeout(900);
+s = (await sols())[0];
+check('reemplaza los correos', s.avisar.join() === 'nuevo@wiin.cl', JSON.stringify(s.avisar));
+await p.click('#solLista [data-acc="avisos"]'); await p.waitForTimeout(200);
+await p.fill('#solLista .sol-avisos-input', '');
+await p.press('#solLista .sol-avisos-input', 'Enter'); await p.waitForTimeout(900);
+s = (await sols())[0];
+check('vacío los quita', !s.avisar);
+check('y la tarjeta ofrece agregarlos', (await p.textContent('#solLista')).includes('+ Agregar correos'));
+sinErrores(p);
+await b.close();
