@@ -28,7 +28,7 @@
    ============================================================ */
 const MARCA = { nombre: "Ruteka", lema: "Todas tus rutas, en un solo lugar." };
 // Versión publicada (se ve en "Más" y en "Mi cuenta"): sirve para saber si un teléfono ya tiene lo último.
-const VERSION_APP = "2026-11-29 · 2";
+const VERSION_APP = "2026-11-29 · 3";
 
 /* ============================================================
    ADMINISTRADORES: solo estos correos ven todo el menú. Cualquier otro
@@ -812,6 +812,12 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   .sol-campo input[type="date"]{ max-width:240px; }
   .sol-form input:focus, .sol-form textarea:focus, .sol-panel input:focus{ outline:none; border-color:var(--marca-principal-claro); box-shadow:0 0 0 3px rgba(20,163,142,.18); }
   .sol-ayuda{ margin:0; font-size:12px; color:var(--muted); }
+  .sol-avisar{ margin-top:12px; }
+  .sol-avisar small{ font-weight:400; color:var(--muted); }
+  .sol-avisos{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 16px 12px; font-size:12.5px; color:var(--muted); overflow-wrap:anywhere; }
+  .sol-avisos b{ color:var(--text); font-weight:600; }
+  .sol-avisos button{ padding:3px 10px; font-size:12px; }
+  .sol-avisos-input{ flex:1 1 240px; min-width:0; padding:5px 8px; font-size:13px; }
   .sol-filas{ display:flex; flex-direction:column; gap:10px; }
   .sol-desp{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px; border:1px solid var(--border); border-radius:14px; background:#f7fbfa; }
   .sol-desp .seg-num{ flex:none; width:26px; height:26px; }
@@ -2003,6 +2009,8 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
             <label class="sol-campo">Empresa <input type="text" id="solEmpresa" autocomplete="organization" placeholder="Ej: Agencia Kennedy"></label>
             <label class="sol-campo">Teléfono <input type="tel" id="solTelefono" autocomplete="tel" placeholder="+56 9 …"></label>
           </div>
+          <label class="sol-campo sol-avisar">Correos para avisos <small>(opcional)</small> <input type="text" id="solAvisar" inputmode="email" placeholder="contacto@agencia.cl, otro@agencia.cl"></label>
+          <p class="sol-ayuda">Les llega un correo cuando el despacho se programa, cambia de fecha, se entrega o no se pudo entregar. Separa varios con coma.</p>
         </div>
         <div class="sol-paso" role="group" aria-labelledby="solPaso2">
           <h3 class="sol-paso-tit" id="solPaso2"><span>2</span>Cuándo</h3>
@@ -7576,6 +7584,34 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     $('avisoSolAgTexto').textContent = '📅 La operación propuso otra fecha para ' + (nAg === 1 ? '1 solicitud' : nAg + ' solicitudes') + '. Revisa si te sirve.';
   }
   // Cambia la lista del mes dentro de una transacción (varias personas pueden escribir a la vez).
+  // Lista de correos escrita a mano («a@x.cl, b@y.cl»). Devuelve null si alguno está mal escrito.
+  function correosDe(texto){
+    const lista = String(texto || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    if(lista.some(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return null;
+    return [...new Set(lista)];
+  }
+  // En la tarjeta: cambia «Avisos por correo» por un campo para editarlos ahí mismo.
+  function editarAvisosSol(sol, caja){
+    caja.innerHTML = '';
+    const inp = nuevo('input'); inp.type = 'text'; inp.inputMode = 'email'; inp.className = 'sol-avisos-input';
+    inp.value = (sol.avisar || []).join(', '); inp.placeholder = 'contacto@agencia.cl, otro@agencia.cl';
+    inp.setAttribute('aria-label', 'Correos para avisos de esta solicitud');
+    const guardar = () => { const avisar = correosDe(inp.value); if(avisar === null){ avisoFlotante('Hay un correo mal escrito. Sepáralos con coma.', 'error'); inp.focus(); return; } guardarAvisosSol(sol, avisar); };
+    inp.addEventListener('keydown', e => { if(e.key === 'Enter') guardar(); if(e.key === 'Escape') pintarSolicitudes(); });
+    caja.append(document.createTextNode('✉️ Avisos por correo: '), inp, boton('Guardar', 'avisos-guardar', 'primary', guardar), boton('Cancelar', 'avisos-cancelar', '', () => pintarSolicitudes()));
+    inp.focus();
+  }
+  async function guardarAvisosSol(sol, avisar){
+    try{
+      await cambiarSolicitudes(sol.mes, lista => {
+        const s = lista.find(x => x.id === sol.id);
+        if(!s) return;
+        if(avisar.length) s.avisar = avisar; else delete s.avisar;
+      });
+      pintarSolicitudes();
+      avisoFlotante(avisar.length ? 'Avisos para ' + avisar.join(', ') : 'Sin correos de aviso');
+    }catch(err){ console.error(err); avisoFlotante('No se pudo guardar: ' + err.message, 'error'); }
+  }
   async function cambiarSolicitudes(mes, cambiar){
     const ref = db.collection('hojasDeRuta').doc(SOL_PREFIJO + mes);
     return db.runTransaction(async tx => {
@@ -7810,6 +7846,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     $('solFecha').min = fechaLocal();
     $('solFilas').innerHTML = '';
     $('solNotas').value = '';
+    $('solAvisar').value = '';
     const envioDef = document.querySelector('input[name="solEnvio"][value="transportista"]');
     if(envioDef) envioDef.checked = true;
     const g = solicitanteGuardado();
@@ -7837,9 +7874,12 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     if(!db){ error('Sin conexión con Firebase.'); return; }
     const ahora = new Date();
     const notas = $('solNotas').value.trim();
+    const avisar = correosDe($('solAvisar').value);
+    if(avisar === null){ error('Revisa los correos para avisos: sepáralos con coma (ej: ana@agencia.cl, luis@agencia.cl).'); $('solAvisar').focus(); return; }
     const envioSel = document.querySelector('input[name="solEnvio"]:checked');
     const envio = !modoTransportista && envioSel && ENVIOS_SIN_COSTO[envioSel.value] ? envioSel.value : '';
     const sol = { id: 'sol' + uid(), creadoAt: ahora.toISOString(), mes: mesDe(ahora), por: currentEmail(), solicitante, fecha, notas, estado: 'pendiente', despachos, ...(envio ? { envio } : {}),
+      ...(avisar.length ? { avisar } : {}), ...(!modoTransportista ? { porOperacion: true } : {}),
       historial: [{ accion: 'solicitada', at: ahora.toISOString(), por: currentEmail(), nombre: solicitante.nombre, fecha }] };
     try{ localStorage.setItem('ruteka_solicitante', JSON.stringify(solicitante)); }catch(e){}
     $('solEnviar').disabled = true;
@@ -8035,6 +8075,13 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     });
     card.appendChild(ul);
     if(sol.notas) card.appendChild(nuevo('div', 'sol-nota', '📌 ' + sol.notas));
+    if((sol.avisar && sol.avisar.length) || (esAdmin && !compacta)){
+      const av2 = nuevo('div', 'sol-avisos');
+      av2.appendChild(document.createTextNode('✉️ Avisos por correo: '));
+      av2.appendChild(nuevo('b', '', sol.avisar && sol.avisar.length ? sol.avisar.join(', ') : (sol.porOperacion ? 'nadie (solo tú)' : sol.por || '—')));
+      if(esAdmin && !compacta) av2.appendChild(boton(sol.avisar && sol.avisar.length ? 'Cambiar' : '+ Agregar correos', 'avisos', '', () => editarAvisosSol(sol, av2)));
+      card.appendChild(av2);
+    }
     // Conversación de fechas
     const hilo = hiloDe(sol);
     if(!compacta || hilo.length > 1){
