@@ -28,7 +28,7 @@
    ============================================================ */
 const MARCA = { nombre: "Ruteka", lema: "Todas tus rutas, en un solo lugar." };
 // Versión publicada (se ve en "Más" y en "Mi cuenta"): sirve para saber si un teléfono ya tiene lo último.
-const VERSION_APP = "2026-11-29 · 3";
+const VERSION_APP = "2026-11-30 · 1";
 
 /* ============================================================
    ADMINISTRADORES: solo estos correos ven todo el menú. Cualquier otro
@@ -203,7 +203,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   /* ---------- App shell ---------- */
   .app{
     display:flex;
-    min-height:100vh;
+    min-height:calc(100vh / var(--z));
   }
   .app[hidden]{ display:none; }
 
@@ -211,7 +211,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
      Ancho y con textos en pantallas grandes; solo íconos en pantallas medianas;
      en el teléfono se oculta y se usa el menú inferior. */
   .sidebar{
-    width:248px; flex:none; position:sticky; top:0; height:100vh; overflow-y:auto;
+    width:248px; flex:none; position:sticky; top:0; height:calc(100vh / var(--z)); overflow-y:auto;
     background:var(--marca-tinta); color:var(--sidebar-text);
     display:flex; flex-direction:column; padding:22px 14px 16px; gap:22px;
   }
@@ -900,7 +900,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   .chat-fab:hover{ transform:translateY(-2px); background:linear-gradient(135deg, var(--marca-principal-claro), var(--marca-principal-oscuro)); }
   .chat-fab svg{ width:28px; height:28px; }
   .chat-fab .side-badge{ position:absolute; top:-2px; right:-2px; margin:0; border:2px solid #fff; }
-  .chat-panel{ position:fixed; right:24px; bottom:24px; z-index:75; width:380px; height:min(580px, calc(100vh - 48px)); display:flex; flex-direction:column; background:#fff; border:1px solid var(--border); border-radius:20px; box-shadow:0 24px 60px rgba(18,41,45,.25); overflow:hidden; }
+  .chat-panel{ position:fixed; right:24px; bottom:24px; z-index:75; width:380px; height:min(580px, calc(100vh / var(--z) - 48px)); display:flex; flex-direction:column; background:#fff; border:1px solid var(--border); border-radius:20px; box-shadow:0 24px 60px rgba(18,41,45,.25); overflow:hidden; }
   .chat-panel[hidden], .chat-fab[hidden]{ display:none; }
   .chat-head{ display:flex; align-items:center; gap:10px; padding:14px 14px 14px 18px; color:#fff; background:linear-gradient(135deg, var(--marca-tinta), var(--marca-principal)); }
   .chat-head .icon-btn{ color:#fff; background:rgba(255,255,255,.14); border-color:transparent; }
@@ -1024,8 +1024,8 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   .po-tabs button{ border:none; background:none; border-bottom:3px solid transparent; border-radius:0; padding:10px 12px; font-weight:700; color:var(--muted); white-space:nowrap; box-shadow:none; }
   .po-tabs button.activo{ color:var(--accent-dark); border-bottom-color:var(--accent, #0B7A6B); }
   .po-panel-cuerpo{ flex:1; overflow:auto; padding:16px 20px 28px; }
-  .po-visor{ width:100%; height:62vh; border:1px solid var(--border); border-radius:12px; background:#fff; }
-  img.po-visor{ height:auto; max-height:62vh; object-fit:contain; }
+  .po-visor{ width:100%; height:calc(62vh / var(--z)); border:1px solid var(--border); border-radius:12px; background:#fff; }
+  img.po-visor{ height:auto; max-height:calc(62vh / var(--z)); object-fit:contain; }
   .po-subir{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:34px 16px; border:2px dashed var(--border); border-radius:14px; background:#fff; text-align:center; color:var(--muted); font-size:13.5px; cursor:pointer; }
   .po-subir b{ color:var(--text); font-size:15px; }
   .po-subir input{ display:none; }
@@ -1666,6 +1666,17 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
   @keyframes avisoSale{ to{ opacity:0; transform:translateY(8px); } }
   @media (prefers-reduced-motion: reduce){ .aviso-flot, .aviso-flot.sale{ animation:none; } }
   @media print{ .avisos-flot{ display:none !important; } }
+
+  /* ===== Pantallas grandes: todo crece en proporción para que no quede diminuto ni con bordes vacíos
+     (--z es el mismo zoom: las alturas «100vh» se dividen por él para seguir ocupando justo la pantalla). */
+  :root{ --z:1; }
+  @media (min-width:1700px){ :root{ --z:1.1; } }
+  @media (min-width:2000px){ :root{ --z:1.25; } }
+  @media (min-width:2400px){ :root{ --z:1.45; } }
+  @media (min-width:2900px){ :root{ --z:1.7; } }
+  @media (min-width:3400px){ :root{ --z:1.95; } }
+  @media (min-width:4200px){ :root{ --z:2.4; } }
+  html{ zoom:var(--z); }
 </style>
 </head>
 <body>
@@ -1786,7 +1797,7 @@ const HOJA_LEGACY_ID = "principal"; // documento único que se usaba antes del h
     </div>
   </section>
 
-  <main class="content">
+  <main class="content ancha">
   <header class="movil-top">
     <div class="movil-marca"><svg class="marca-logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M17 52 V13 H33 A11.5 11.5 0 0 1 33 36 H17 M31 36 L45 51" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="52" r="5.5" fill="var(--marca-tinta)" stroke="#FFFFFF" stroke-width="3.5"/><circle cx="47.5" cy="53" r="7" fill="var(--marca-acento)"/></svg><span>ruteka</span></div>
     <button class="movil-avatar" id="movilAvatar" type="button" aria-label="Abrir menú de la cuenta">?</button>
